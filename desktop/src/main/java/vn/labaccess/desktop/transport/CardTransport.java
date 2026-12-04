@@ -32,6 +32,28 @@ public final class CardTransport {
         return thread;
     });
 
+    private final java.util.ArrayDeque<ApduActivity> activity = new java.util.ArrayDeque<>();
+
+    public synchronized java.util.List<ApduActivity> activity() {
+        return java.util.List.copyOf(activity);
+    }
+
+    public synchronized void clearActivity() {
+        activity.clear();
+    }
+
+    private synchronized void recordActivity(CommandAPDU command, ResponseAPDU response, long started) {
+        if (!Boolean.getBoolean("labaccess.cryptoInspector")) {
+            return;
+        }
+        if (activity.size() >= 100) {
+            activity.removeFirst();
+        }
+        activity.addLast(new ApduActivity(command.getCLA(), command.getINS(), command.getP1(),
+                command.getP2(), command.getNc(), command.getNe(), response == null ? -1 : response.getSW(),
+                response == null ? 0 : response.getData().length, System.nanoTime() - started));
+    }
+
     private final String host;
     private final int port;
     private final VirtualReaderSession reader;
@@ -255,8 +277,11 @@ public final class CardTransport {
         }
         Future<ResponseAPDU> pending = CARD_TRANSMIT.submit(() -> connectionNow == null
                 ? channelNow.transmit(command) : connectionNow.transmit(command));
+        long started = System.nanoTime();
+        ResponseAPDU response = null;
         try {
-            return pending.get(CARD_IO_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            response = pending.get(CARD_IO_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            return response;
         } catch (TimeoutException timeout) {
             pending.cancel(true);
             invalidate("không có phản hồi APDU trong " + CARD_IO_TIMEOUT_MS + " ms");
@@ -273,6 +298,8 @@ public final class CardTransport {
             pending.cancel(true);
             invalidate("bị ngắt khi chờ phản hồi APDU");
             throw new CardException("bị ngắt khi chờ phản hồi APDU");
+        } finally {
+            recordActivity(command, response, started);
         }
     }
 

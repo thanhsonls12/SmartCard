@@ -26,6 +26,12 @@ public final class CardGateway {
     private static final int PROTOCOL_VERSION = 0x01;
 
     private final CardTransport transport;
+    private final CryptoInspectionCommands inspection;
+
+    public CryptoInspectionCommands inspection() { return inspection; }
+
+    private volatile long connectionEpoch;
+    public long connectionEpoch() { return connectionEpoch; }
 
     private volatile boolean ready;
     private volatile CardStatus status;
@@ -62,24 +68,33 @@ public final class CardGateway {
         this.transport = transport;
         this.ready = initiallyReady;
         this.pinCommands = new CardPinCommands(transport, () -> isReady() ? status : null,
-                sw -> lastResponseSw = sw);
+                this::recordResponseSw);
         this.photoCommands = new CardPhotoCommands(transport, this::verifyStudentPin,
-                sw -> lastResponseSw = sw);
+                this::recordResponseSw, () -> isReady() ? status : null);
         this.profileCommands = new CardProfileCommands(transport, pinCommands,
-                sw -> lastResponseSw = sw);
-        this.adminCommands = new CardAdminCommands(transport, sw -> lastResponseSw = sw);
-        this.enrollmentCommands = new CardEnrollmentCommands(transport, () -> status, sw -> lastResponseSw = sw);
+                this::recordResponseSw);
+        this.adminCommands = new CardAdminCommands(transport, this::recordResponseSw);
+        this.enrollmentCommands = new CardEnrollmentCommands(transport, () -> status, this::recordResponseSw);
         this.personalizationCommands = new CardPersonalizationCommands(
-                transport, sw -> lastResponseSw = sw, this::identify, () -> status);
-        this.profileUpdateCommands = new CardProfileUpdateCommands(transport, sw -> lastResponseSw = sw);
+                transport, this::recordResponseSw, this::identify, () -> status);
+        this.profileUpdateCommands = new CardProfileUpdateCommands(transport, this::recordResponseSw);
         this.cardAccess = new CardAccess();
         this.stateFlow = newStateFlow();
         this.reconciliationFlow = newReconciliationFlow();
+        this.inspection = new CryptoInspectionCommands(this, transport);
+    }
+
+    private void recordResponseSw(int sw) {
+        lastResponseSw = sw;
+        if (inspection != null && (sw == Sw.AUTH_BLOCKED || (sw & 0xFFF0) == 0x63C0
+                || sw == Sw.SECURITY_NOT_SATISFIED || sw == Sw.INTERNAL_ERROR)) {
+            inspection.clear();
+        }
     }
 
     private StateTransactionFlow newStateFlow() {
         return new StateTransactionFlow(cardAccess, reconciliation, () -> receiptSink,
-                sw -> lastResponseSw = sw);
+                this::recordResponseSw);
     }
 
     private ReconciliationFlow newReconciliationFlow() {
@@ -204,6 +219,7 @@ public final class CardGateway {
             return CardOperationResult.fail("Đã kết nối rồi, phải Disconnect trước");
         }
 
+        connectionEpoch++;
         CardTransport.Opened opened;
         try {
             opened = transport.connect();
@@ -473,6 +489,8 @@ public final class CardGateway {
     }
 
     public void clearCardIdentity() {
+        if (inspection != null) { inspection.clear(); }
+        transport.clearActivity();
         profileCommands.reset();
         photoCommands.reset();
         profileUpdateCommands.reset();
@@ -503,6 +521,10 @@ public final class CardGateway {
         return photoCommands.lastPhoto();
     }
 
+    public PhotoData lastPhotoData() {
+        return photoCommands.lastPhotoData();
+    }
+
     public Profile lastProfile() {
         return profileCommands.lastProfile();
     }
@@ -521,13 +543,22 @@ public final class CardGateway {
     }
 
     public CardOperationResult personalize(char[] adminPin, String cardIdHex, String studentId,
-            char[] studentPin, String displayName) throws CardException {
-        return personalizationCommands.personalize(adminPin, cardIdHex, studentId, studentPin, displayName);
-    }
-
-    public CardOperationResult personalize(char[] adminPin, String cardIdHex, String studentId,
             char[] studentPin, String displayName, String classCode) throws CardException {
-        return personalizationCommands.personalize(adminPin, cardIdHex, studentId, studentPin, displayName, classCode);
+        CardOperationResult result = null;
+        try {
+            result = personalizationCommands.personalize(adminPin, cardIdHex, studentId,
+                    studentPin, displayName, classCode);
+            return result;
+        } finally {
+            byte[] snapshot = personalizationCommands.takeWrittenPlaintext();
+            if (snapshot != null) {
+                if (result != null && result.ok()) {
+                    inspection.capturePersonalization(snapshot, studentPin);
+                } else {
+                    Arrays.fill(snapshot, (byte) 0);
+                }
+            }
+        }
     }
 
     public CardOperationResult readLastReceipt(ReceiptExpectation expectation, int le) throws CardException {
@@ -723,6 +754,7 @@ public final class CardGateway {
     }
 
     public CardOperationResult disconnect() throws CardException {
+        connectionEpoch++;
         resetSession("đã ngắt kết nối");
         boolean wasConnected = transport.disconnect();
         return wasConnected ? CardOperationResult.ok("Đã đóng kết nối") : CardOperationResult.ok("Vốn đã ngắt kết nối");

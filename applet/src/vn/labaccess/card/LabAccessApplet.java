@@ -1,5 +1,21 @@
 package vn.labaccess.card;
 
+import vn.labaccess.card.enrollment.EnrollmentHandler;
+import vn.labaccess.card.enrollment.Personalization;
+import vn.labaccess.card.enrollment.Provisioning;
+import vn.labaccess.card.photo.PhotoHandler;
+import vn.labaccess.card.photo.PhotoStore;
+import vn.labaccess.card.pin.PinStore;
+import vn.labaccess.card.pin.StudentPinHandler;
+import vn.labaccess.card.profile.ProfileHandler;
+import vn.labaccess.card.protocol.ApduChecks;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
+import vn.labaccess.card.state.AdminReadHandler;
+import vn.labaccess.card.state.CardState;
+import vn.labaccess.card.state.StatusHandler;
+import vn.labaccess.card.transaction.StateTransactionHandler;
+
 import javacard.framework.APDU;
 import javacard.framework.Applet;
 import javacard.framework.ISO7816;
@@ -115,6 +131,10 @@ public final class LabAccessApplet extends Applet {
             }
             if (ins == Protocol.INS_SIGN_PROFILE_CHALLENGE) {
                 profiles.handleSignProfileChallenge(apdu, buffer);
+                return;
+            }
+            if (ins == Protocol.INS_PHOTO_INFO) {
+                PhotoHandler.handlePhotoInfo(apdu, buffer, state, photos);
                 return;
             }
             if (ins == Protocol.INS_PHOTO_BEGIN) {

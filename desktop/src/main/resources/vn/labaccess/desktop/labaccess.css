@@ -4,6 +4,7 @@
     -la-surface-sunken: #edf2f3;
     -la-surface-hover: #e7eef0;
     -la-surface-pressed: #dce6e8;
+    -la-surface-stripe: #f1f6f7;
     -la-fg: #10242c;
     -la-fg-muted: #4a6371;
     -la-fg-subtle: #526b77;
@@ -89,10 +90,286 @@
     -fx-font-size: 14px;
 }
 
+.la-crypto-hero {
+    -fx-background-color: -la-surface-raised;
+    -fx-border-color: -la-border-soft;
+    -fx-border-width: 0 0 0.0714em 0;
+}
+
+.la-crypto-badge {
+    -fx-background-color: -la-accent-soft;
+    -fx-text-fill: -la-accent-strong;
+    -fx-font-size: 0.7857em;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6.4286em;
+    -fx-padding: 0.1429em 0.7143em;
+}
+
+.la-crypto-facts {
+    -fx-text-fill: -la-fg-muted;
+    -fx-font-size: 0.9286em;
+}
+
+.la-crypto-bar {
+    -fx-background-color: -la-surface-sunken;
+    -fx-background-radius: 0.5714em;
+    -fx-border-color: -la-border-soft;
+    -fx-border-radius: 0.5714em;
+    -fx-border-width: 0.0714em;
+    -fx-padding: 0.8571em 1em;
+}
+
+.la-crypto-scope {
+    -fx-background-color: -la-surface-raised;
+    -fx-background-radius: 0.4286em;
+    -fx-border-color: -la-border-soft;
+    -fx-border-radius: 0.4286em;
+    -fx-border-width: 0.0714em;
+    -fx-text-fill: -la-fg-muted;
+    -fx-font-weight: bold;
+    -fx-padding: 0.4286em 0.8571em;
+}
+
+.la-crypto-scope:hover {
+    -fx-background-color: -la-surface-hover;
+}
+
+.la-crypto-scope:selected {
+    -fx-background-color: -la-accent-soft;
+    -fx-border-color: -la-accent;
+    -fx-text-fill: -la-accent-strong;
+}
+
+.la-crypto-scope:focused {
+    -fx-border-color: -la-accent;
+}
+
+.la-crypto-code {
+    -fx-font-family: 'Consolas', monospace;
+    -fx-font-size: 0.8571em;
+    -fx-control-inner-background: -la-surface-sunken;
+    -fx-background-color: -la-border-soft, -la-surface-sunken;
+    -fx-background-insets: 0, 0.0714em;
+    -fx-background-radius: 0.4286em;
+    -fx-text-fill: -la-fg;
+}
+
+.la-crypto-code:focused {
+    -fx-background-color: -la-accent, -la-surface-sunken;
+}
+
+.la-crypto-code .content {
+    -fx-background-color: transparent;
+    -fx-padding: 0.5714em;
+}
+
+.la-crypto-code .scroll-pane,
+.la-crypto-code .scroll-pane .viewport {
+    -fx-background-color: transparent;
+}
+
+.la-crypto-status {
+    -fx-background-color: -la-surface-sunken;
+    -fx-background-radius: 0.4286em;
+    -fx-border-color: -la-accent;
+    -fx-border-width: 0 0 0 0.2143em;
+    -fx-border-radius: 0.4286em;
+    -fx-padding: 0.5714em 0.7143em;
+    -fx-text-fill: -la-fg;
+}
+
+.la-crypto-legend {
+    -fx-background-color: -la-surface-sunken;
+    -fx-background-radius: 0.4286em;
+    -fx-border-color: -la-border-soft;
+    -fx-border-radius: 0.4286em;
+    -fx-border-width: 0.0714em;
+    -fx-padding: 0.4286em 0.7143em;
+}
+
+.la-crypto-swatch {
+    -fx-min-width: 0.7143em;
+    -fx-min-height: 0.7143em;
+    -fx-pref-width: 0.7143em;
+    -fx-pref-height: 0.7143em;
+    -fx-background-radius: 0.1429em;
+}
+
+.la-crypto-swatch--header {
+    -fx-background-color: -la-fg-muted;
+}
+
+.la-crypto-swatch--nonce {
+    -fx-background-color: -la-accent-strong;
+}
+
+.la-crypto-swatch--ciphertext {
+    -fx-background-color: -la-fg;
+}
+
+.la-crypto-swatch--tag {
+    -fx-background-color: -la-pending;
+}
+
+.la-crypto-panel--focus {
+    -fx-border-color: -la-accent;
+    -fx-border-width: 0.1429em;
+}
+
+.la-crypto-photo {
+    -fx-background-color: -la-surface-sunken;
+    -fx-background-radius: 0.4286em;
+    -fx-border-color: -la-border-soft;
+    -fx-border-radius: 0.4286em;
+    -fx-border-width: 0.0714em;
+    -fx-padding: 0.4286em;
+}
+
+.la-crypto-step-index {
+    -fx-background-color: -la-accent-soft;
+    -fx-text-fill: -la-accent-strong;
+    -fx-font-family: 'Consolas', monospace;
+    -fx-font-size: 0.7857em;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-min-width: 1.8571em;
+    -fx-background-radius: 6.4286em;
+    -fx-padding: 0.1429em 0.2857em;
+}
+
+.la-crypto-memory {
+    -fx-background-color: -la-surface-sunken;
+    -fx-background-radius: 0.5714em;
+    -fx-border-color: -la-border-soft;
+    -fx-border-radius: 0.5714em;
+    -fx-border-width: 0.0714em;
+    -fx-padding: 0.8571em;
+}
+
+.la-hex-panel {
+    -fx-background-color: -la-surface-sunken;
+    -fx-background-radius: 0.4286em;
+    -fx-border-color: -la-border-soft;
+    -fx-border-radius: 0.4286em;
+    -fx-border-width: 0.0714em;
+    -fx-padding: 0.4286em;
+}
+
+.la-hex-panel > .scroll-bar:horizontal {
+    -fx-background-color: transparent;
+}
+
+.la-hex-panel > .scroll-bar:horizontal > .thumb {
+    -fx-background-color: -la-border;
+    -fx-background-radius: 0.5714em;
+}
+
+.la-hex-panel > .scroll-bar:horizontal:hover > .thumb,
+.la-hex-panel > .scroll-bar:horizontal > .thumb:pressed {
+    -fx-background-color: -la-border-strong;
+}
+
+.la-hex-columns {
+    -fx-font-family: 'Consolas', monospace;
+    -fx-font-size: 0.7857em;
+    -fx-fill: -la-fg-subtle;
+    -fx-text-fill: -la-fg-subtle;
+    -fx-padding: 0 0 0.2857em 0.4286em;
+}
+
+.la-hex-viewer {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.la-hex-viewer .list-cell {
+    -fx-background-color: transparent;
+    -fx-padding: 0 0.4286em;
+}
+
+.la-hex-viewer .list-cell:filled:odd {
+    -fx-background-color: -la-surface-stripe;
+}
+
+.la-hex-viewer .list-cell:hover {
+    -fx-background-color: -la-surface-hover;
+}
+
+.la-hex-viewer .list-cell:filled:selected {
+    -fx-background-color: -la-accent-soft;
+}
+
+.la-hex-viewer .placeholder > .label {
+    -fx-text-fill: -la-fg-subtle;
+    -fx-font-style: italic;
+}
+
+.la-hex-line {
+    -fx-font-family: 'Consolas', monospace;
+    -fx-font-size: 0.8571em;
+}
+
+.la-hex-offset {
+    -fx-fill: -la-fg-muted;
+    -fx-text-fill: -la-fg-muted;
+}
+
+.la-hex-header {
+    -fx-fill: -la-fg-muted;
+    -fx-text-fill: -la-fg-muted;
+    -fx-font-style: italic;
+}
+
+.la-hex-plain, .la-hex-ciphertext {
+    -fx-fill: -la-fg;
+    -fx-text-fill: -la-fg;
+}
+
+.la-hex-nonce {
+    -fx-fill: -la-accent-strong;
+    -fx-text-fill: -la-accent-strong;
+    -fx-font-weight: bold;
+}
+
+.la-hex-tag {
+    -fx-fill: -la-pending;
+    -fx-text-fill: -la-pending;
+    -fx-font-weight: bold;
+    -fx-font-style: italic;
+}
+
+.la-hex-changed {
+    -fx-fill: -la-danger;
+    -fx-font-weight: bold;
+    -fx-underline: true;
+}
+
+.la-crypto-warning {
+    -fx-text-fill: -la-pending;
+    -fx-background-color: -la-pending-soft;
+    -fx-background-radius: 0.4286em;
+    -fx-border-color: -la-pending;
+    -fx-border-width: 0 0 0 0.2143em;
+    -fx-border-radius: 0.4286em;
+    -fx-graphic-text-gap: 0.5714em;
+    -fx-padding: 0.5714em 0.7143em;
+}
+
 .la-brand {
     -fx-font-size: 1.7143em;
     -fx-font-weight: bold;
     -fx-text-fill: -la-accent-strong;
+}
+
+.la-brand.la-brand-name,
+.la-reader .la-reader-brand.la-brand-name {
+    -fx-text-fill: -la-fg;
+    -fx-graphic-text-gap: 0.5em;
+}
+
+.la-brand-outline {
+    -fx-stroke: -la-accent;
 }
 
 .la-profile-name {
@@ -1168,3 +1445,70 @@
     -fx-min-width: 0;
 }
 
+
+.dialog-pane.la-dialog {
+    -fx-background-color: -la-surface-raised;
+    -fx-padding: 0;
+}
+
+.la-dialog > .la-dialog-header {
+    -fx-background-color: -la-surface-raised;
+    -fx-padding: 1.7143em 1.7143em 1.1429em 1.7143em;
+}
+
+.la-dialog-title {
+    -fx-font-size: 1.2857em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -la-fg;
+}
+
+.la-dialog-description,
+.la-dialog-caption,
+.la-dialog-note {
+    -fx-text-fill: -la-fg-muted;
+}
+
+.la-dialog-value,
+.la-dialog-message {
+    -fx-text-fill: -la-fg;
+}
+
+.la-dialog-value {
+    -fx-font-weight: bold;
+}
+
+.la-dialog-note {
+    -fx-font-size: 0.9286em;
+}
+
+.la-dialog .la-dialog-scroll {
+    -fx-padding: 0 1.7143em 1.7143em 1.7143em;
+    -fx-background-insets: 0;
+    -fx-border-width: 0;
+}
+
+.la-dialog-details {
+    -fx-background-color: -la-surface-sunken;
+    -fx-background-radius: 0.5714em;
+    -fx-padding: 1.1429em;
+}
+
+.la-dialog > .button-bar {
+    -fx-background-color: -la-surface-raised;
+    -fx-border-color: -la-border-soft;
+    -fx-border-width: 0.0714em 0 0 0;
+    -fx-padding: 0;
+}
+
+.la-dialog > .button-bar > .container {
+    -fx-padding: 1.1429em 1.7143em;
+}
+
+.la-dialog .la-action {
+    -fx-font-size: 1em;
+    -fx-pref-height: -1;
+}
+
+.la-dialog.la-kiosk .la-dialog-title {
+    -fx-font-size: 1.2em;
+}

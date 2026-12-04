@@ -23,6 +23,7 @@ public final class UiTheme {
                 "không tìm thấy stylesheet " + STYLESHEET);
         scene.getStylesheets().add(stylesheet.toExternalForm());
         followFocus(scene);
+        UiBrand.followWindow(scene);
     }
 
     public static void followFocus(Scene scene) {

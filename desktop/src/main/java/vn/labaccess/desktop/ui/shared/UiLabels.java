@@ -10,24 +10,18 @@ import java.util.function.Consumer;
 
 import javafx.animation.PauseTransition;
 import javafx.scene.Node;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
-import javafx.stage.Window;
 import javafx.util.Duration;
 
 import vn.labaccess.desktop.ui.foundation.Icons;
 import vn.labaccess.desktop.ui.foundation.InputFeedback;
 import vn.labaccess.desktop.ui.foundation.UiScale;
 import vn.labaccess.desktop.ui.foundation.UiSection;
-import vn.labaccess.desktop.ui.foundation.UiTheme;
 
 import vn.labaccess.desktop.backend.BackendClient;
 
@@ -164,12 +158,13 @@ public final class UiLabels {
     public static void applyNoteTone(Label label, Tone tone) {
         label.getStyleClass().removeAll("la-note--neutral", "la-note--ok",
                 "la-note--pending", "la-note--error");
-        label.getStyleClass().add(switch (tone) {
-            case OK -> "la-note--ok";
-            case PENDING -> "la-note--pending";
-            case ERROR -> "la-note--error";
-            case NEUTRAL -> "la-note--neutral";
-        });
+        label.getStyleClass().add(
+                switch (tone) {
+                    case OK -> "la-note--ok";
+                    case PENDING -> "la-note--pending";
+                    case ERROR -> "la-note--error";
+                    case NEUTRAL -> "la-note--neutral";
+                });
         label.setGraphic(toneIcon(tone));
     }
 
@@ -334,70 +329,6 @@ public final class UiLabels {
             field.getScene().getRoot().layout();
             UiSection.reveal(field.getParent());
         });
-    }
-
-    public static boolean confirm(Alert dialog, Node owner, String action) {
-        ButtonType confirm = new ButtonType(action, ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancel = new ButtonType("Hủy", ButtonBar.ButtonData.CANCEL_CLOSE);
-        dialog.getButtonTypes().setAll(cancel, confirm);
-        attachDialog(dialog, owner);
-        return dialog.showAndWait().filter(confirm::equals).isPresent();
-    }
-
-    public static void attachDialog(Dialog<?> dialog, Node ownerNode) {
-        if (ownerNode == null || ownerNode.getScene() == null) {
-            return;
-        }
-        Window owner = ownerNode.getScene().getWindow();
-        if (owner != null) {
-            dialog.initOwner(owner);
-        }
-        var pane = dialog.getDialogPane();
-        pane.getStylesheets().addAll(ownerNode.getScene().getStylesheets());
-        if (owner == null) {
-            return;
-        }
-        var screens = javafx.stage.Screen.getScreensForRectangle(owner.getX(), owner.getY(),
-                owner.getWidth(), owner.getHeight());
-        var screen = (screens.isEmpty() ? javafx.stage.Screen.getPrimary() : screens.getFirst()).getVisualBounds();
-        double width = Math.max(280, Math.min(560, Math.min(owner.getWidth() - 32, screen.getWidth() - 48)));
-        double height = Math.max(80, Math.min(320, Math.min(owner.getHeight() - 200, screen.getHeight() - 240)));
-        pane.setMinWidth(0);
-        pane.setPrefWidth(width);
-        if (pane.getScene() != null) {
-            UiTheme.followFocus(pane.getScene());
-        } else {
-            pane.sceneProperty().addListener((observable, was, now) -> {
-                if (now != null) {
-                    UiTheme.followFocus(now);
-                }
-            });
-        }
-        dialog.setResizable(true);
-        if (ownerNode.getScene().getRoot().getStyleClass().contains("la-kiosk")) {
-            pane.getStyleClass().add("la-kiosk");
-        }
-        if (pane.getContent() == null && pane.getContentText() != null) {
-            Label message = new Label(pane.getContentText());
-            message.setWrapText(true);
-            message.setMinWidth(0);
-            pane.setContent(message);
-        }
-        Node content = pane.getContent();
-        if (content != null) {
-            var scroll = UiSection.scroll(content);
-            scroll.setPrefViewportWidth(width - 48);
-            scroll.setMaxHeight(height);
-            pane.setContent(scroll);
-            var showing = dialog.getOnShowing();
-            dialog.setOnShowing(event -> {
-                if (showing != null) {
-                    showing.handle(event);
-                }
-                pane.applyCss();
-                scroll.setPrefViewportHeight(Math.min(height, content.prefHeight(width - 48)));
-            });
-        }
     }
 
     public static String failureMessage(String operation, String detail, Throwable failure) {

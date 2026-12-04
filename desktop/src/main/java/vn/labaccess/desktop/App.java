@@ -27,6 +27,7 @@ import javafx.stage.Stage;
 import vn.labaccess.desktop.ui.foundation.Icons;
 import vn.labaccess.desktop.ui.foundation.InputFeedback;
 import vn.labaccess.desktop.ui.foundation.UiColumns;
+import vn.labaccess.desktop.ui.foundation.UiBrand;
 import vn.labaccess.desktop.ui.foundation.UiScale;
 import vn.labaccess.desktop.ui.foundation.UiTheme;
 
@@ -115,6 +116,7 @@ public class App extends Application {
     private CardIdentityPanel identityPanel;
     private SystemConnectionPanel systemConnectionPanel;
     private ProfilePanel profilePanel;
+    private vn.labaccess.desktop.ui.crypto.CryptoInspectorController cryptoInspector;
     private PhotoPanel photoPanel;
     private DemoScript demo = DemoScript.NONE;
 
@@ -210,6 +212,8 @@ public class App extends Application {
                 });
         profilePanel = new ProfilePanel(session.gateway(), this::runOp, this::log);
         photoPanel = new PhotoPanel(session.gateway(), this::runOp, this::log);
+        cryptoInspector = new vn.labaccess.desktop.ui.crypto.CryptoInspectorController(
+                session.gateway(), this::runOp);
         demo = DemoScript.create(this);
 
         valueConnection = UiLabels.chip();
@@ -220,8 +224,7 @@ public class App extends Application {
         valueCardId.getStyleClass().add("la-card-id");
         valueResult = UiLabels.chip();
 
-        Label brand = new Label("LabAccess");
-        brand.getStyleClass().add("la-brand");
+        Label brand = UiBrand.label("LabAccess");
         FlowPane summary = UiRows.wrapping(brand,
                 UiRows.pair(UiLabels.caption("Kết nối"), valueConnection),
                 UiRows.pair(UiLabels.caption("Mã thẻ"),
@@ -232,7 +235,8 @@ public class App extends Application {
                 UiRows.pair(UiLabels.caption("Sổ giao dịch"), systemConnectionPanel.statusNode()));
 
         FlowPane sessionActions = UiRows.wrapping(btnConnect, btnIdentify, btnDisconnect,
-                receiptPanel.reconcileAction(), systemConnectionPanel.actionNode(), techToggle, logToggle);
+                receiptPanel.reconcileAction(), systemConnectionPanel.actionNode(),
+                techToggle, logToggle);
         sessionActions.getStyleClass().add("la-header-actions");
 
         GridPane technical = new GridPane();
@@ -248,6 +252,7 @@ public class App extends Application {
         valuePid.setText(String.valueOf(pid));
         technical.add(UiLabels.caption("PID"), 0, 2);
         technical.add(valuePid, 1, 2);
+        technical.add(cryptoInspector.launchButton(), 0, 3, 2, 1);
         technical.setManaged(false);
         technical.setVisible(false);
         techToggle.selectedProperty().addListener((observable, was, now) -> {
@@ -611,15 +616,16 @@ public class App extends Application {
                 validPending, issued, session.gateway().enrollmentBlockReason(), current);
         SessionGates.Reasons reasons = SessionGates.of(gates);
 
+        cryptoInspector.synchronize(busy || closing);
         systemConnectionPanel.setBusy(busy);
         if (!busy) {
             systemConnectionPanel.showBackendAccess();
         }
         boolean reconnect = session.gateway().needsReconnect();
         ReceiptReconciliationFlow.CardMismatch mismatch = receiptPanel.pendingCardMismatch();
-        identityPanel.show(uiReady ? current : null,
+        identityPanel.showPhotoData(uiReady ? current : null,
                 uiReady && session.snapshotKnown() ? session.gateway().lastProfile() : null,
-                uiReady && session.snapshotKnown() ? session.gateway().lastPhoto() : null,
+                uiReady && session.snapshotKnown() ? session.gateway().lastPhotoData() : null,
                 session.gateway().photoAbsent());
 
         btnConnect.setDisable(busy || uiConnected || reconnect);
@@ -833,6 +839,7 @@ public class App extends Application {
 
     private void shutdown() {
         taskRunner.close(() -> {
+            cryptoInspector.close();
             clearSessionInputs();
             log("Đóng cửa sổ — dừng demo và ngắt kết nối trên luồng nền");
             demo.stop();

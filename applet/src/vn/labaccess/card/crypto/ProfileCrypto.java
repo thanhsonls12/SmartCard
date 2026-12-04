@@ -1,4 +1,8 @@
-package vn.labaccess.card;
+package vn.labaccess.card.crypto;
+
+import vn.labaccess.card.profile.ProfileCodec;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.ISOException;
 import javacard.framework.Util;
@@ -8,18 +12,17 @@ import javacard.security.MessageDigest;
 import javacard.security.RandomData;
 import javacardx.crypto.AEADCipher;
 
-final class ProfileCrypto {
+public final class ProfileCrypto {
 
     static final byte PROFILE_RECORD_VERSION = (byte) 0x01;
     static final byte PROFILE_ALGORITHM_ID_GCM = (byte) 0x01;
-    static final byte PROFILE_SCHEMA_VERSION = (byte) 0x01;
-    static final byte PROFILE_SCHEMA_VERSION_V2 = (byte) 0x02;
-    static final short RECORD_HEADER_LENGTH = (short) 14;
-    static final short RECORD_HEADER_OFFSET_NONCE = (short) 2;
-    static final short GCM_NONCE_LENGTH = (short) 12;
-    static final short GCM_TAG_LENGTH = (short) 16;
-    static final short AES_KEY_LENGTH_BYTES = (short) 16;
-    static final short RECORD_MIN_LENGTH = (short) (RECORD_HEADER_LENGTH + GCM_TAG_LENGTH + 1);
+    public static final byte PROFILE_SCHEMA_VERSION = (byte) 0x02;
+    public static final short RECORD_HEADER_LENGTH = (short) 14;
+    public static final short RECORD_HEADER_OFFSET_NONCE = (short) 2;
+    public static final short GCM_NONCE_LENGTH = (short) 12;
+    public static final short GCM_TAG_LENGTH = (short) 16;
+    public static final short AES_KEY_LENGTH_BYTES = (short) 16;
+    public static final short RECORD_MIN_LENGTH = (short) (RECORD_HEADER_LENGTH + GCM_TAG_LENGTH + 1);
 
     private static final byte AES_GCM = (byte) 15;
     private static final byte MODE_ENCRYPT = (byte) 1;
@@ -30,7 +33,7 @@ final class ProfileCrypto {
     private final RandomData random;
     private final byte[] keySeed = new byte[AES_KEY_LENGTH_BYTES];
 
-    ProfileCrypto() {
+    public ProfileCrypto() {
         gcm = (AEADCipher) AEADCipher.getInstance(AEADCipher.ALG_AES_GCM, false);
         aesKey = (AESKey) KeyBuilder.buildKey(KeyBuilder.TYPE_AES,
                 KeyBuilder.LENGTH_AES_128, false);
@@ -38,7 +41,7 @@ final class ProfileCrypto {
         random = RandomData.getInstance(RandomData.ALG_SECURE_RANDOM);
     }
 
-    void generateAesKey() {
+    public void generateAesKey() {
         aesKey.clearKey();
         try {
             random.generateData(keySeed, (short) 0, AES_KEY_LENGTH_BYTES);
@@ -48,17 +51,17 @@ final class ProfileCrypto {
         }
     }
 
-    void clearAesKey() {
+    public void clearAesKey() {
         aesKey.clearKey();
     }
 
-    short encryptRecord(byte[] plaintext, short plaintextLength, byte[] target) {
+    public short encryptRecord(byte[] plaintext, short plaintextLength, byte[] target) {
         random.generateData(target, RECORD_HEADER_OFFSET_NONCE,
                 GCM_NONCE_LENGTH);
         return encryptWithNonce(plaintext, plaintextLength, target);
     }
 
-    short encryptRecordWithNonce(byte[] plaintext, short plaintextLength, byte[] target,
+    public short encryptRecordWithNonce(byte[] plaintext, short plaintextLength, byte[] target,
             byte[] nonce) {
         Util.arrayCopyNonAtomic(nonce, (short) 0, target, RECORD_HEADER_OFFSET_NONCE,
                 GCM_NONCE_LENGTH);
@@ -78,7 +81,7 @@ final class ProfileCrypto {
         return (short) (RECORD_HEADER_LENGTH + ciphertextLength + GCM_TAG_LENGTH);
     }
 
-    short decryptStoredRecord(byte[] record, short recordLength, byte[] plaintext) {
+    public short decryptStoredRecord(byte[] record, short recordLength, byte[] plaintext) {
         requireStoredRecord(record, recordLength);
         short ciphertextLength = ciphertextLength(recordLength);
         short tagOffset = (short) (RECORD_HEADER_LENGTH + ciphertextLength);
@@ -101,7 +104,7 @@ final class ProfileCrypto {
         }
     }
 
-    short writeMetadata(byte[] record, short recordLength, byte[] plaintextScratch,
+    public short writeMetadata(byte[] record, short recordLength, byte[] plaintextScratch,
             byte[] target) {
         short plaintextLength = decryptStoredRecord(record, recordLength, plaintextScratch);
         ProfileCodec.requireValid(plaintextScratch, plaintextLength);
