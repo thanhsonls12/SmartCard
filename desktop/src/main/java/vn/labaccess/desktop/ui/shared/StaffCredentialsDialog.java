@@ -6,7 +6,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
-import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
@@ -25,18 +24,16 @@ public final class StaffCredentialsDialog {
 
     public static Credentials ask(Node owner) {
         Dialog<Credentials> dialog = new Dialog<>();
-        dialog.initOwner(owner.getScene().getWindow());
         dialog.setTitle("Xác thực nhân viên");
+        dialog.setHeaderText("Tài khoản nhân viên chỉ dùng cho lần xác nhận đối soát này.");
         TextField username = new TextField();
         PasswordField password = new PasswordField();
         username.setPromptText("Tên đăng nhập");
         password.setPromptText("Mật khẩu");
         username.setId("kiosk-staff-username");
         password.setId("kiosk-staff-password");
-        Label explanation = new Label("Tài khoản nhân viên chỉ dùng cho lần xác nhận đối soát này.");
-        explanation.setWrapText(true);
-        VBox content = new VBox(UiScale.SPACE_3, explanation, new Label("Tên đăng nhập"), username,
-                new Label("Mật khẩu"), password);
+        VBox content = new VBox(UiScale.SPACE_3, UiRows.field("Tên đăng nhập", username),
+                UiRows.field("Mật khẩu", password));
         dialog.getDialogPane().setContent(content);
         ButtonType confirm = new ButtonType("Xác thực", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(confirm, ButtonType.CANCEL);
@@ -44,6 +41,7 @@ public final class StaffCredentialsDialog {
         submit.disableProperty().bind(username.textProperty().isEmpty().or(password.textProperty().isEmpty()));
         dialog.setResultConverter(button -> button == confirm
                 ? new Credentials(username.getText().strip(), password.getText().toCharArray()) : null);
+        UiDialogs.attach(dialog, owner);
         try {
             return dialog.showAndWait().orElse(null);
         } finally {

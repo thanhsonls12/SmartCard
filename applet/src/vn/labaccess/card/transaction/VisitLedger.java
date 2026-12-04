@@ -1,9 +1,12 @@
-package vn.labaccess.card;
+package vn.labaccess.card.transaction;
+
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.ISOException;
 import javacard.framework.Util;
 
-final class VisitLedger {
+public final class VisitLedger {
 
     private static final byte UNASSIGNED_BYTE = (byte) 0x00;
 
@@ -21,14 +24,14 @@ final class VisitLedger {
         ISOException.throwIt(Sw.WRONG_DATA);
     }
 
-    void reset() {
+    public void reset() {
         activeVisit = false;
         Util.arrayFill(activeVisitId, (short) 0, Protocol.VISIT_ID_LENGTH, UNASSIGNED_BYTE);
         Util.arrayFill(lastClosedVisitId, (short) 0, Protocol.VISIT_ID_LENGTH,
                 UNASSIGNED_BYTE);
     }
 
-    boolean hasActiveVisit() {
+    public boolean hasActiveVisit() {
         return activeVisit;
     }
 
@@ -48,7 +51,7 @@ final class VisitLedger {
         activeVisit = true;
     }
 
-    void writeActiveVisitId(byte[] target, short offset) {
+    public void writeActiveVisitId(byte[] target, short offset) {
         Util.arrayCopyNonAtomic(activeVisitId, (short) 0, target, offset,
                 Protocol.VISIT_ID_LENGTH);
     }

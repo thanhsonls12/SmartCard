@@ -1,9 +1,11 @@
-package vn.labaccess.card;
+package vn.labaccess.card.pin;
+
+import vn.labaccess.card.protocol.Protocol;
 
 import javacard.framework.JCSystem;
 import javacard.framework.OwnerPIN;
 
-final class PinStore {
+public final class PinStore {
 
     private final OwnerPIN adminPin;
     private final OwnerPIN studentPin;
@@ -11,7 +13,7 @@ final class PinStore {
 
     private boolean studentPinAssigned;
 
-    PinStore() {
+    public PinStore() {
         adminPin = new OwnerPIN(Protocol.ADMIN_PIN_MAX_TRIES, Protocol.ADMIN_PIN_LENGTH);
         studentPin = new OwnerPIN(Protocol.STUDENT_PIN_MAX_TRIES, Protocol.STUDENT_PIN_LENGTH);
         studentAuthorization = JCSystem.makeTransientByteArray((short) 1,
@@ -19,11 +21,11 @@ final class PinStore {
         studentPinAssigned = false;
     }
 
-    void provisionAdminPin(byte[] buffer, short offset) {
+    public void provisionAdminPin(byte[] buffer, short offset) {
         adminPin.update(buffer, offset, Protocol.ADMIN_PIN_LENGTH);
     }
 
-    void assignStudentPin(byte[] buffer, short offset) {
+    public void assignStudentPin(byte[] buffer, short offset) {
         studentPin.update(buffer, offset, Protocol.STUDENT_PIN_LENGTH);
         studentPinAssigned = true;
     }
@@ -36,24 +38,24 @@ final class PinStore {
         studentPin.resetAndUnblock();
     }
 
-    void authorizeStudent() {
+    public void authorizeStudent() {
         studentAuthorization[0] = (byte) 1;
     }
 
-    boolean isStudentAuthorized() {
+    public boolean isStudentAuthorized() {
         return studentAuthorization[0] != (byte) 0;
     }
 
-    void clearStudentAuthorization() {
+    public void clearStudentAuthorization() {
         studentAuthorization[0] = (byte) 0;
     }
 
-    void resetValidatedPins() {
+    public void resetValidatedPins() {
         adminPin.reset();
         studentPin.reset();
     }
 
-    OwnerPIN admin() {
+    public OwnerPIN admin() {
         return adminPin;
     }
 

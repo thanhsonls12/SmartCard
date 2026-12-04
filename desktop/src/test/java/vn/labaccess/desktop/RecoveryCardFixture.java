@@ -103,7 +103,7 @@ final class RecoveryCardFixture extends CardChannel implements CardGateway.Recei
 
     private byte[] statusBytes() {
         return ByteBuffer.allocate(50).put("LABACCESS".getBytes(StandardCharsets.US_ASCII))
-                .put((byte) 1).put((byte) AID.length).put(AID).put((byte) 1)
+                .put((byte) 2).put((byte) AID.length).put(AID).put((byte) 1)
                 .put(HexFormat.of().parseHex(cardId)).putShort((short) balance).putInt(counter)
                 .put((byte) 0).put(new byte[16]).array();
     }

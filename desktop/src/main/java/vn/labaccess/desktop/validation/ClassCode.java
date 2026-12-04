@@ -4,9 +4,9 @@ import java.util.Locale;
 
 public final class ClassCode {
 
-    static final int MIN_LENGTH = 5;
+    static final int MIN_LENGTH = 4;
     static final int MAX_LENGTH = 7;
-    public static final String PROMPT = "5–7 chữ/số, ví dụ AT19A";
+    public static final String PROMPT = "4–7 chữ/số, ví dụ AT19A";
 
     private static final String PATTERN = "[A-Z0-9]{" + MIN_LENGTH + "," + MAX_LENGTH + "}";
 

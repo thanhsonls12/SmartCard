@@ -3,7 +3,7 @@ param(
     [string]$JavaHome = $env:JAVA_HOME,
     [string]$JcHomeSimulator = $env:JC_HOME_SIMULATOR,
     [int]$SimulatorPort = 9025,
-    [switch]$ProfileV2Only,
+    [switch]$ProfileOnly,
     [ValidateSet('', 'display-name', 'identity')][string]$ProfileRollback = ''
 )
 
@@ -16,13 +16,13 @@ $buildLogDir = Join-Path $buildDir 'logs'
 $logDir = Join-Path $repoRoot 'logs'
 $scanStart = Get-Date
 $source = Join-Path $PSScriptRoot 'PersonalizeSelfTest.java'
-$profileV2Source = Join-Path $PSScriptRoot 'ProfileV2Cases.java'
+$profileSource = Join-Path $PSScriptRoot 'ProfileCases.java'
 $profileRollbackSource = Join-Path $PSScriptRoot 'ProfileRollbackCases.java'
 $apduCasesSource = Join-Path $PSScriptRoot 'ApduErrorCases.java'
 $transportCasesSource = Join-Path $PSScriptRoot 'ApduTransportCases.java'
 $transportSource = Join-Path $PSScriptRoot '../../desktop/src/main/java/vn/labaccess/desktop/transport/CardTransport.java'
 $gatewayCasesSource = Join-Path $PSScriptRoot 'GatewayTransportCases.java'
-$gatewayNames = @('card/CardGateway', 'card/CardLifecycle', 'card/CardOperationResult', 'card/CardPhotoCommands', 'card/CardPinCommands',
+$gatewayNames = @('card/CryptoInspection', 'card/CryptoInspectionCommands', 'card/EncryptedRecord', 'transport/ApduActivity', 'card/CardGateway', 'card/CardLifecycle', 'card/CardOperationResult', 'card/CardPhotoCommands', 'card/CardPinCommands',
     'card/CardProfileCommands', 'card/CardProtocol', 'card/CardStatus', 'card/CardStatusCodec', 'card/PendingJournal', 'card/PersonalizeRequest', 'validation/PinFormat',
     'card/PhotoImage', 'card/Profile', 'card/ProfileCodec', 'card/ProfileCryptoMeta', 'card/ProfileMetaCodec', 'card/Receipt', 'card/ReceiptCodec',
     'card/ReceiptExpectation', 'card/ReceiptVerifier', 'card/Reconciliation', 'transport/SimulatorConnection', 'card/Sw',
@@ -85,7 +85,7 @@ $classpath = "$amserviceJar;$socketJar"
 
 Write-Host '=== LabAccess PERSONALIZE and PIN runtime selftest ==='
 Write-Host '[1/3] Compile harness'
-$result = Invoke-Native { & $javac -g -d $toolsOut -cp $classpath $source $profileV2Source $profileRollbackSource $apduCasesSource $transportCasesSource $transportSource $gatewayCasesSource @gatewaySources }
+$result = Invoke-Native { & $javac -g -d $toolsOut -cp $classpath $source $profileSource $profileRollbackSource $apduCasesSource $transportCasesSource $transportSource $gatewayCasesSource @gatewaySources }
 $result.Output | ForEach-Object { Write-Host "      $_" }
 if ($result.ExitCode -ne 0) {
     Stop-Test "javac failed with exit code $($result.ExitCode)"
@@ -124,13 +124,13 @@ while ($testPins.Count -lt 4) {
 }
 $adminPin = $testPins[0]
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
-$logPrefix = if ($ProfileRollback) { "profile-rollback-$ProfileRollback" } elseif ($ProfileV2Only) { 'profile-v2-runtime' } else { 'gate1-pin-runtime' }
+$logPrefix = if ($ProfileRollback) { "profile-rollback-$ProfileRollback" } elseif ($ProfileOnly) { 'profile-runtime' } else { 'gate1-pin-runtime' }
 $logFile = Join-Path $logDir "$logPrefix-$stamp.log"
 Write-Host '[2/3] Run test AID EE01 scenarios'
 $artifactsPath = Join-Path $buildDir 'receipt-artifacts.jsonl'
 $result = Invoke-Native {
     ($testPins -join "`n") | & $java "-Dlabaccess.simulator.port=$SimulatorPort" `
-        "-Dlabaccess.profileV2Only=$($ProfileV2Only.IsPresent.ToString().ToLowerInvariant())" "-Dlabaccess.profileRollbackMode=$ProfileRollback" --module-path "$amserviceJar;$socketJar" --add-modules ALL-MODULE-PATH `
+        "-Dlabaccess.profileOnly=$($ProfileOnly.IsPresent.ToString().ToLowerInvariant())" "-Dlabaccess.profileRollbackMode=$ProfileRollback" --module-path "$amserviceJar;$socketJar" --add-modules ALL-MODULE-PATH `
         -cp $toolsOut PersonalizeSelfTest $propsFile $testCapPath $variantRoot $artifactsPath
 }
 $result.Output | ForEach-Object { Write-Host $_ }
@@ -140,7 +140,7 @@ $harnessLines = @($result.Output)
 
 Write-Host '[2b/3] Verify receipt signatures with Node.js'
 $nodeScript = Join-Path $PSScriptRoot 'verify-receipts.js'
-$nodeResult = if ($ProfileV2Only -or $ProfileRollback) {
+$nodeResult = if ($ProfileOnly -or $ProfileRollback) {
     [pscustomobject]@{ ExitCode = 0; Output = @('Focused profile assertions verified by Java') }
 } else {
     Invoke-Native { & node $nodeScript $artifactsPath }

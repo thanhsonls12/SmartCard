@@ -11,6 +11,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
@@ -27,7 +29,9 @@ import javafx.util.StringConverter;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
 
+import vn.labaccess.desktop.ui.shared.UiDialogs;
 import vn.labaccess.desktop.ui.foundation.Icons;
+import vn.labaccess.desktop.ui.foundation.UiBrand;
 import vn.labaccess.desktop.ui.foundation.UiScale;
 import vn.labaccess.desktop.ui.foundation.UiSection;
 
@@ -109,16 +113,12 @@ public final class VirtualReaderView {
     }
 
     private void createCard() {
-        TextInputDialog dialog = new TextInputDialog("Thẻ " + (staff.cards.getItems().size() + 1));
-        dialog.initOwner(root.getScene().getWindow());
-        dialog.getDialogPane().getStylesheets().setAll(root.getScene().getStylesheets());
-        dialog.setTitle("Tạo thẻ trắng");
-        dialog.setHeaderText("Tạo EEPROM trắng tại đầu đọc Staff, chưa cài Applet.");
-        dialog.setContentText("Tên thẻ:");
-        dialog.showAndWait().ifPresent(label -> run.accept("Đang tạo EEPROM trắng...", () -> {
-            staff.controller.create(label);
-            return null;
-        }));
+        askCardName("Thẻ " + (staff.cards.getItems().size() + 1), "Tạo thẻ trắng",
+                "Tạo EEPROM trắng tại đầu đọc Staff, chưa cài Applet.", "Tạo thẻ")
+                .ifPresent(label -> run.accept("Đang tạo EEPROM trắng...", () -> {
+                    staff.controller.create(label);
+                    return null;
+                }));
     }
 
     private void importExisting() {
@@ -129,21 +129,30 @@ public final class VirtualReaderView {
         if (file == null) {
             return;
         }
-        TextInputDialog name = new TextInputDialog(file.getName());
-        name.initOwner(root.getScene().getWindow());
-        name.getDialogPane().getStylesheets().setAll(root.getScene().getStylesheets());
-        name.setTitle("Tên hiển thị");
-        name.setHeaderText("Đăng ký đường dẫn EEPROM gốc, không tạo bản sao.");
-        name.showAndWait().ifPresent(label -> run.accept("Đang thêm thẻ...", () -> {
-            staff.controller.importCard(label, file.toPath());
-            return null;
-        }));
+        askCardName(file.getName(), "Tên hiển thị",
+                "Đăng ký đường dẫn EEPROM gốc, không tạo bản sao.", "Thêm thẻ")
+                .ifPresent(label -> run.accept("Đang thêm thẻ...", () -> {
+                    staff.controller.importCard(label, file.toPath());
+                    return null;
+                }));
+    }
+
+    private java.util.Optional<String> askCardName(String initial, String title, String description, String action) {
+        TextInputDialog dialog = new TextInputDialog(initial);
+        dialog.setTitle(title);
+        dialog.setHeaderText(description);
+        dialog.setContentText("Tên thẻ:");
+        dialog.getDialogPane().getButtonTypes().setAll(ButtonType.CANCEL,
+                new ButtonType(action, ButtonBar.ButtonData.OK_DONE));
+        UiDialogs.attach(dialog, root);
+        return dialog.showAndWait();
     }
 
     private HBox header() {
-        Label mark = new Label("", Icons.identify());
+        Label mark = new Label("", UiBrand.mark(UiScale.CONTROL_HEIGHT));
         mark.getStyleClass().add("la-reader-mark");
         Label brand = text("LabAccess", "la-reader-brand");
+        brand.getStyleClass().add("la-brand-name");
         Label title = text("Virtual Card Reader", "la-reader-title");
         Label description = text("Quản lý thẻ ảo cho từng đầu đọc Staff và Kiosk.", "la-reader-description");
         VBox identity = new VBox(UiScale.SPACE_1, brand, title, description);

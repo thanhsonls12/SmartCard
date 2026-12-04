@@ -117,7 +117,7 @@ try {
     Write-Host "      test CAP $($baseline.test.sha256) ($($baseline.test.bytes) byte)"
 
     Write-Host "[3/6] compile harness"
-    $desktopClasses = @('card/CardGateway', 'card/CardLifecycle', 'card/CardOperationResult', 'card/CardPhotoCommands',
+    $desktopClasses = @('card/CryptoInspection', 'card/CryptoInspectionCommands', 'card/EncryptedRecord', 'transport/ApduActivity', 'card/CardGateway', 'card/CardLifecycle', 'card/CardOperationResult', 'card/CardPhotoCommands',
         'card/CardPinCommands', 'card/CardProfileCommands', 'card/CardProtocol', 'card/CardStatus', 'card/CardStatusCodec',
         'transport/CardTransport', 'card/PendingJournal', 'card/PersonalizeRequest', 'validation/PinFormat', 'card/PhotoImage', 'card/Profile', 'card/ProfileCodec',
         'card/ProfileCryptoMeta', 'card/ProfileMetaCodec', 'card/Receipt', 'card/ReceiptCodec', 'card/ReceiptExpectation',
@@ -127,7 +127,7 @@ try {
         'card/ProfileEditRequest', 'card/StateTransactionFlow', 'card/ReconciliationFlow',
         'virtualreader/protocol/VirtualReaderProtocol',
         'virtualreader/protocol/VirtualReaderSession')
-    $sources = @('PersonalizeSelfTest.java', 'ProfileV2Cases.java', 'ApduErrorCases.java', 'ApduTransportCases.java',
+    $sources = @('PersonalizeSelfTest.java', 'ProfileCases.java', 'ApduErrorCases.java', 'ApduTransportCases.java',
         'GatewayTransportCases.java') | ForEach-Object { Join-Path $repoRoot "applet/scripts/$_" }
     $sources += $desktopClasses | ForEach-Object { Join-Path $repoRoot "desktop/src/main/java/vn/labaccess/desktop/$_.java" }
     & $javac -d $harnessDir -cp $sdkModules @sources 2>&1 | Tee-Object -FilePath (Join-Path $evidence 'javac-harness.log')

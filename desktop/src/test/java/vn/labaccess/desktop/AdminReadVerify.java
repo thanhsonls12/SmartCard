@@ -184,7 +184,7 @@ public final class AdminReadVerify {
             malformed.add(Arrays.copyOf(good, good.length + 1));
             malformed.add(Arrays.copyOf(good, 27));
             malformed.add(changed(good, 0, 'X'));
-            malformed.add(changed(good, 9, 2));
+            malformed.add(changed(good, 9, 1));
             malformed.add(changed(good, 10, 16));
             malformed.add(changed(good, 11, 0xE0));
             malformed.add(changed(good, 18, 0));
@@ -500,7 +500,7 @@ public final class AdminReadVerify {
 
     private static byte[] statusBytes(byte[] aid, String cardId) {
         return ByteBuffer.allocate(43 + aid.length).put("LABACCESS".getBytes(StandardCharsets.US_ASCII))
-                .put((byte) 1).put((byte) aid.length).put(aid).put((byte) 1)
+                .put((byte) 2).put((byte) aid.length).put(aid).put((byte) 1)
                 .put(HexFormat.of().parseHex(cardId)).putShort((short) 5).putInt(1)
                 .put((byte) 0).put(new byte[16]).array();
     }

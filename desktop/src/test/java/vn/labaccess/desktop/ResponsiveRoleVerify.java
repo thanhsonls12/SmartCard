@@ -47,6 +47,7 @@ import vn.labaccess.desktop.card.CardStatus;
 
 import vn.labaccess.desktop.ui.shared.HistoryPanel;
 import vn.labaccess.desktop.ui.shared.SupersededDialog;
+import vn.labaccess.desktop.ui.shared.UiDialogs;
 import vn.labaccess.desktop.ui.shared.UiLabels;
 
 import vn.labaccess.desktop.ui.kiosk.KioskPinPrompt;
@@ -361,7 +362,7 @@ public final class ResponsiveRoleVerify {
                 dialog.setHeaderText("Đối soát giao dịch đang chờ; không thực hiện lại giao dịch");
                 dialog.setContentText("Mã thẻ minh họa: " + RecoveryCardFixture.CARD_ID + "\n"
                         + "Chỉ đọc bằng chứng và ghi sổ khi có xác nhận phù hợp. ".repeat(12));
-                result.complete(UiLabels.confirm(dialog, app.stage.getScene().getRoot(), "Đối soát giao dịch"));
+                result.complete(UiDialogs.confirm(dialog, app.stage.getScene().getRoot(), "Đối soát giao dịch"));
             } catch (Throwable failure) {
                 result.completeExceptionally(failure);
             }

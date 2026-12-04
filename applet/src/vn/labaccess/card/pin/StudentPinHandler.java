@@ -1,11 +1,16 @@
-package vn.labaccess.card;
+package vn.labaccess.card.pin;
+
+import vn.labaccess.card.protocol.ApduChecks;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
+import vn.labaccess.card.state.CardState;
 
 import javacard.framework.APDU;
 import javacard.framework.APDUException;
 import javacard.framework.ISOException;
 import javacard.framework.JCSystem;
 
-final class StudentPinHandler {
+public final class StudentPinHandler {
     private static final short MAX_PIN_COMMAND_DATA = (short) 14;
 
     private StudentPinHandler() {
@@ -30,7 +35,7 @@ final class StudentPinHandler {
         }
     }
 
-    static void handleVerifyStudentPin(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
+    public static void handleVerifyStudentPin(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
         try {
             ApduChecks.requireZeroP1P2(buffer);
             short lc = ApduChecks.receiveCommandData(apdu, buffer, state.commandData(),
@@ -51,7 +56,7 @@ final class StudentPinHandler {
         }
     }
 
-    static void handleChangeStudentPin(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
+    public static void handleChangeStudentPin(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
         boolean transactionStarted = false;
         try {
             ApduChecks.requireZeroP1P2(buffer);
@@ -88,7 +93,7 @@ final class StudentPinHandler {
         }
     }
 
-    static void handleUnblockStudentPin(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
+    public static void handleUnblockStudentPin(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
         boolean transactionStarted = false;
         try {
             ApduChecks.requireZeroP1P2(buffer);

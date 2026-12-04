@@ -36,7 +36,10 @@ public final class KioskOperations {
     }
 
     public record Outcome(Action action, CardOperationResult result, int pinSw, CardStatus status,
-            Profile profile, byte[] photo, boolean photoAbsent) {
+            Profile profile, vn.labaccess.desktop.card.PhotoData photoData, boolean photoAbsent) {
+        public byte[] photo() {
+            return photoData == null ? null : photoData.bytes();
+        }
     }
 
     private final CardSession session;
@@ -281,7 +284,7 @@ public final class KioskOperations {
         CardStatus status = gateway.isReady() && result.ok() && gateway.status() != null
                 && gateway.status().studentStateAvailable() ? gateway.status() : null;
         return new Outcome(action, result, sw, status, status == null ? null : gateway.lastProfile(),
-                status == null ? null : gateway.lastPhoto(), status != null && gateway.photoAbsent());
+                status == null ? null : gateway.lastPhotoData(), status != null && gateway.photoAbsent());
     }
 
     private static byte[] newVisitId() {

@@ -37,7 +37,7 @@ public final class Adgr12BoundaryVerify {
         try {
             require(gateway.connect().ok(), "ket noi");
             require(gateway.identify().ok(), "nhan dien");
-            require(gateway.personalize(admin.clone(), cardId, studentId, student.clone(), "Pham Thi D").ok(),
+            require(gateway.personalize(admin.clone(), cardId, studentId, student.clone(), "Pham Thi D", "CNTT1").ok(),
                     "personalize");
             require(gateway.identify().ok(), "nhan dien sau phat hanh");
             ResponseAPDU granted = transmit(gateway, grant(admin, 5));

@@ -54,7 +54,7 @@ public final class JournalRecoveryView {
         dialog.getDialogPane().setContent(details);
         dialog.getButtonTypes().setAll(new ButtonType("Đóng", ButtonBar.ButtonData.CANCEL_CLOSE));
         dialog.setResizable(true);
-        UiLabels.attachDialog(dialog, owner);
+        UiDialogs.attach(dialog, owner);
         dialog.showAndWait();
     }
 }

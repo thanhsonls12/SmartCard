@@ -108,45 +108,37 @@ Write-Host ""
 
 Write-Host "[2/3] converter"
 $convertLog = Join-Path $logDir 'converter.log'
-$confFile = Join-Path $confDir 'labaccess.conf'
-if (-not (Test-Path $confFile)) {
-    Stop-Build 'converter' "Khong thay file cau hinh: $confFile"
+# Extended CAP: keep the established external deliverables path for launcher and tests.
+function Invoke-ExtendedConversion {
+    param([string]$Template, [string]$ClassRoot, [string]$OutputRoot, [string]$LogPath)
+    $config = Get-Content -LiteralPath $Template -Raw | ConvertFrom-Json
+    $config.inputConfig.outputDir = $OutputRoot
+    foreach ($package in $config.inputConfig.inputPackages) {
+        $package.baseDir = $ClassRoot
+        $package.outputDir = $OutputRoot
+    }
+    New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
+    $configPath = [IO.Path]::ChangeExtension($LogPath, '.json')
+    [IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json -Depth 12),
+        (New-Object System.Text.UTF8Encoding($false)))
+    $generated = Join-Path $OutputRoot 'card/javacard/card.cap'
+    if (Test-Path -LiteralPath $generated) { Remove-Item -LiteralPath $generated -Force }
+    $conversion = Invoke-Native { & $converter -config $configPath }
+    $conversion.Output | Set-Content -Path $LogPath -Encoding UTF8
+    $conversion.Output | ForEach-Object { Write-Host "      $_" }
+    if ($conversion.ExitCode -ne 0 -or -not ($conversion.Output -match 'conversion completed with 0 errors and 0 warnings') -or -not (Test-Path -LiteralPath $generated)) {
+        Stop-Build 'converter' "Extended CAP conversion failed (see $LogPath)"
+    }
+    $destination = Join-Path $OutputRoot 'vn/labaccess/card/javacard/card.cap'
+    New-Item -ItemType Directory -Force -Path (Split-Path $destination -Parent) | Out-Null
+    Move-Item -LiteralPath $generated -Destination $destination -Force
 }
 
-Push-Location $confDir
-try {
-    $r = Invoke-Native { & $converter -config 'labaccess.conf' }
-} finally {
-    Pop-Location
-}
-$r.Output | Set-Content -Path $convertLog -Encoding UTF8
-$r.Output | ForEach-Object { Write-Host "      $_" }
-
-if ($r.ExitCode -ne 0) {
-    Stop-Build 'converter' "converter tra exit code $($r.ExitCode) (xem $convertLog)"
-}
-if (-not ($r.Output -match 'conversion completed with 0 errors and 0 warnings')) {
-    Stop-Build 'converter' "converter khong bao '0 errors and 0 warnings' (xem $convertLog)"
-}
-
-$testConfFile = Join-Path $confDir 'labaccess-test.conf'
-if (-not (Test-Path $testConfFile)) {
-    Stop-Build 'converter' "Khong thay file cau hinh test: $testConfFile"
-}
+$confFile = Join-Path $confDir 'labaccess.json'
+$testConfFile = Join-Path $confDir 'labaccess-test.json'
 $testCapDir = Join-Path $buildDir 'test-deliverables'
-New-Item -ItemType Directory -Force -Path $testCapDir | Out-Null
-Push-Location $confDir
-try {
-    $testConvert = Invoke-Native { & $converter -config 'labaccess-test.conf' }
-} finally {
-    Pop-Location
-}
-$testConvertLog = Join-Path $logDir 'converter-test.log'
-$testConvert.Output | Set-Content -Path $testConvertLog -Encoding UTF8
-$testConvert.Output | ForEach-Object { Write-Host "      $_" }
-if (($testConvert.ExitCode -ne 0) -or (-not ($testConvert.Output -match 'conversion completed with 0 errors and 0 warnings'))) {
-    Stop-Build 'converter test' "converter test that bai (xem $testConvertLog)"
-}
+Invoke-ExtendedConversion -Template $confFile -ClassRoot $classesDir -OutputRoot $deliverablesDir -LogPath $convertLog
+Invoke-ExtendedConversion -Template $testConfFile -ClassRoot $classesDir -OutputRoot $testCapDir -LogPath (Join-Path $logDir 'converter-test.log')
 $variantsDir = Join-Path $buildDir 'variants'
 if (Test-Path $variantsDir) {
     Remove-Item -Recurse -Force $variantsDir
@@ -267,7 +259,7 @@ $variants = @(
         Anchor = '            photoLength = total;'
         After = $true
         Lines = @(
-            '        if (plaintext[(short) 0] == (byte) 0xA5) {',
+            '        if (total == (short) 12287) {',
             '            javacard.framework.ISOException.throwIt(Sw.INTERNAL_ERROR);',
             '        }'
         )
@@ -287,7 +279,7 @@ $variants = @(
         Anchor = '            recordVersion = RECORD_VERSION;'
         After = $true
         Lines = @(
-            '        recordVersion = (byte) 0x02;'
+            '        recordVersion = (byte) 0x7F;'
         )
     },
     [pscustomobject]@{
@@ -296,25 +288,25 @@ $variants = @(
         Anchor = '            algorithmId = ALGORITHM_ID_GCM;'
         After = $true
         Lines = @(
-            '        algorithmId = (byte) 0x02;'
+            '        algorithmId = (byte) 0x7F;'
         )
     },
     [pscustomobject]@{
         Name = 'photo-tag-tamper'
         Target = 'vn/labaccess/card/photo/PhotoStore.java'
-        Anchor = '        gcm.retrieveTag(tagOf(slot), (short) 0, ProfileCrypto.GCM_TAG_LENGTH);'
+        Anchor = '                PhotoRecord.TAG_LENGTH);'
         After = $true
         Lines = @(
-            '        tagOf(slot)[(short) 0] = (byte) (tagOf(slot)[(short) 0] ^ 0x01);'
+            '        target[(short) (offset + PhotoRecord.NONCE_LENGTH + length)] ^= (byte) 1;'
         )
     },
     [pscustomobject]@{
         Name = 'photo-ciphertext-tamper'
         Target = 'vn/labaccess/card/photo/PhotoStore.java'
-        Anchor = '        gcm.doFinal(plaintext, (short) 0, Protocol.PHOTO_LENGTH, target, (short) 0);'
+        Anchor = '                (short) (offset + PhotoRecord.NONCE_LENGTH));'
         After = $true
         Lines = @(
-            '        target[(short) 0] = (byte) (target[(short) 0] ^ 0x01);'
+            '        target[(short) (offset + PhotoRecord.NONCE_LENGTH)] ^= (byte) 1;'
         )
     },
     [pscustomobject]@{
@@ -323,7 +315,7 @@ $variants = @(
         Anchor = '    void loadForRead() {'
         After = $true
         Lines = @(
-            '        for (short index = (short) 0; index < Protocol.PHOTO_LENGTH; index++) {',
+            '        for (short index = (short) 0; index < (short) plaintext.length; index++) {',
             '            if (plaintext[index] != (byte) 0) {',
             '                javacard.framework.ISOException.throwIt(Sw.WRONG_DATA);',
             '            }',
@@ -338,11 +330,11 @@ $variants = @(
             '            if (ins == (byte) 0x7F) {',
             '                short offset = (short) 0;',
             '                javacard.framework.JCSystem.getAvailableMemory(buffer, offset, javacard.framework.JCSystem.MEMORY_TYPE_PERSISTENT);',
-            '                offset += (short) 2;',
+            '                offset += (short) 4;',
             '                javacard.framework.JCSystem.getAvailableMemory(buffer, offset, javacard.framework.JCSystem.MEMORY_TYPE_TRANSIENT_RESET);',
-            '                offset += (short) 2;',
+            '                offset += (short) 4;',
             '                javacard.framework.JCSystem.getAvailableMemory(buffer, offset, javacard.framework.JCSystem.MEMORY_TYPE_TRANSIENT_DESELECT);',
-            '                offset += (short) 2;',
+            '                offset += (short) 4;',
             '                apdu.setOutgoingAndSend((short) 0, offset);',
             '                return;',
             '            }'
@@ -430,31 +422,9 @@ foreach ($variant in $variants) {
         Stop-Build 'variant compile' "javac variant $name tra exit code $($r.ExitCode) (xem $variantLog)"
     }
 
-    $confLines = @(
-        '-i',
-        "-classdir $name-classes",
-        '-applet 0xF0:0x4C:0x41:0x42:0x02:0x01:0x01 vn.labaccess.card.LabAccessApplet',
-        '-out CAP JCA EXP',
-        "-d $name-deliverables",
-        '-debug',
-        '-target 3.2.0',
-        'vn.labaccess.card',
-        '0xF0:0x4C:0x41:0x42:0x02 1.0'
-    )
-    $nameConf = Join-Path $variantsDir "$name.conf"
-    [System.IO.File]::WriteAllLines($nameConf, [string[]]$confLines,
-        (New-Object System.Text.UTF8Encoding($false)))
-    Push-Location $variantsDir
-    try {
-        $convert = Invoke-Native { & $converter -config "$name.conf" }
-    } finally {
-        Pop-Location
-    }
     $variantConvertLog = Join-Path $logDir "converter-variant-$name.log"
-    $convert.Output | Set-Content -Path $variantConvertLog -Encoding UTF8
-    if (($convert.ExitCode -ne 0) -or (-not ($convert.Output -match 'conversion completed with 0 errors and 0 warnings'))) {
-        Stop-Build 'variant converter' "converter variant $name that bai (xem $variantConvertLog)"
-    }
+    Invoke-ExtendedConversion -Template $testConfFile -ClassRoot $nameClasses `
+        -OutputRoot (Join-Path $variantsDir "$name-deliverables") -LogPath $variantConvertLog
 }
 $variantCaps = @(Get-ChildItem -Path $variantsDir -Recurse -Filter *.cap -File)
 if ($variantCaps.Count -ne $variants.Count) {

@@ -83,7 +83,7 @@ async function freePort() {
 try {
   const sourceDir = path.join(root, 'applet/src/vn/labaccess/card');
   const sources = fs.readdirSync(sourceDir, { recursive: true }).filter(name => name.endsWith('.java')).sort().map(name => path.join(sourceDir, name));
-  const harnessSources = ['PersonalizeSelfTest.java', 'ProfileV2Cases.java', 'ApduErrorCases.java', 'ApduTransportCases.java', 'GatewayTransportCases.java']
+  const harnessSources = ['PersonalizeSelfTest.java', 'ProfileCases.java', 'ProfileRollbackCases.java', 'ApduErrorCases.java', 'ApduTransportCases.java', 'GatewayTransportCases.java']
     .map(name => path.join(root, 'applet/scripts', name));
   const gatewaySources = ['card/CardGateway', 'card/CardLifecycle', 'card/CardOperationResult', 'card/CardPhotoCommands', 'card/CardPinCommands',
     'card/CardProfileCommands', 'card/CardProtocol', 'card/CardStatus', 'card/CardStatusCodec', 'transport/CardTransport', 'card/PendingJournal',
@@ -110,8 +110,8 @@ try {
       path.join(root, 'applet/scripts/build.ps1'),
       path.join(root, 'tools/qa-lost-response-relay.mjs'),
       path.join(root, 'docs/design/apdu-commands.md'),
-      path.join(root, 'applet/configurations/labaccess.conf'),
-      path.join(root, 'applet/configurations/labaccess-test.conf')].map(file => ({
+      path.join(root, 'applet/configurations/labaccess.json'),
+      path.join(root, 'applet/configurations/labaccess-test.json')].map(file => ({
       path: path.relative(root, file).replaceAll('\\', '/'), sha256: digest(file),
     })), caps: {},
   };
@@ -133,8 +133,8 @@ try {
   const variants = options.tamper === 'true' ? ['ciphertext', 'tag', 'nonce'] : [];
   manifest.tamper = variants;
   const buildSource = fs.readFileSync(path.join(root, 'applet/scripts/build.ps1'), 'utf8');
-  for (const [label, configName] of [['product', 'labaccess.conf'], ['test', 'labaccess-test.conf'],
-    ...variants.map(name => [`${name}-deliverables`, 'labaccess-test.conf'])]) {
+  for (const [label, configName] of [['product', 'labaccess.json'], ['test', 'labaccess-test.json'],
+    ...variants.map(name => [`${name}-deliverables`, 'labaccess-test.json'])]) {
     if (variants.some(name => label === `${name}-deliverables`)) {
       const mode = label.replace('-deliverables', '');
       const definition = buildSource.match(new RegExp(`Name = '${mode}'[\\s\\S]*?Lines = @\\('([^']+)'\\)`));
@@ -161,14 +161,14 @@ try {
             }`);
       const instrumentedChecks = checksSource
         .replace('final class ApduChecks {',
-          'final class ApduChecks {\n\n    static final byte[] receiveTrace = new byte[65];')
+          'final class ApduChecks {\n\n    public static final byte[] receiveTrace = new byte[65];')
         .replace('short received = apdu.setIncomingAndReceive();\n        short lc',
           'Util.arrayFillNonAtomic(receiveTrace, (short) 0, (short) receiveTrace.length, (byte) 0);\n        receiveTrace[64] = 1;\n        short received = apdu.setIncomingAndReceive();\n        short lc')
         .replace('while (total < lc) {', `while (total < lc) {
             Util.setShort(receiveTrace, (short) (1 + receiveTrace[0] * 2), received);
             receiveTrace[0]++;`);
       assert.notEqual(instrumentedApplet, appletSource, 'Probe anchor moved out of LabAccessApplet.process');
-      assert(instrumentedChecks.includes('static final byte[] receiveTrace = new byte[65];'),
+      assert(instrumentedChecks.includes('public static final byte[] receiveTrace = new byte[65];'),
         'Probe anchor moved out of the ApduChecks declaration');
       assert(instrumentedChecks.includes('receiveTrace[64] = 1;'),
         'Probe anchor moved out of ApduChecks.receiveCommandData entry');
@@ -190,12 +190,16 @@ try {
     }
     const deliverables = path.join(scratch, label);
     fs.mkdirSync(deliverables);
-    const original = fs.readFileSync(path.join(root, 'applet/configurations', configName), 'utf8');
-    const config = original.replace(/-classdir [^\r\n]+/, '-classdir classes').replace(/-d [^\r\n]+/, `-d ${label}`);
-    fs.writeFileSync(path.join(scratch, configName), config);
-    await batch(`converter-${label}`, path.join(toolsHome, 'bin/converter.bat'), ['-config', configName]);
+    const config = JSON.parse(fs.readFileSync(path.join(root, 'applet/configurations', configName), 'utf8'));
+    config.inputConfig.outputDir = deliverables;
+    for (const pkg of config.inputConfig.inputPackages) {
+      pkg.baseDir = classes;
+      pkg.outputDir = deliverables;
+    }
+    fs.writeFileSync(path.join(scratch, configName), JSON.stringify(config, null, 2));
+    await batch(`converter-${label}`, path.join(toolsHome, 'bin/converter.bat'), ['-config', path.join(scratch, configName)]);
     assert.match(readLog(`converter-${label}`), /conversion completed with 0 errors and 0 warnings/);
-    const cap = path.join(deliverables, 'vn/labaccess/card/javacard/card.cap');
+    const cap = path.join(deliverables, 'card/javacard/card.cap');
     await batch(`verifycap-${label}`, path.join(toolsHome, 'bin/verifycap.bat'), [cap]);
     assert.match(readLog(`verifycap-${label}`), /Verification completed with 0 warnings and 0 errors/);
     const savedCap = path.join(output, `${label}.cap`);

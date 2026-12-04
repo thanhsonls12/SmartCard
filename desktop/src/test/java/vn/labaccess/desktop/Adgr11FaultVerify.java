@@ -64,7 +64,7 @@ public final class Adgr11FaultVerify {
         try {
             CardOperationResult identified = gateway.identify();
             require(identified.ok(), "nhan dien: " + identified.text());
-            require(gateway.personalize(admin.clone(), cardId, studentId, student.clone(), "Le Van C").ok(),
+            require(gateway.personalize(admin.clone(), cardId, studentId, student.clone(), "Le Van C", "CNTT1").ok(),
                     "personalize");
             require(gateway.identify().ok(), "nhan dien sau phat hanh");
             enroll(gateway, backend, cardId, studentId);

@@ -180,7 +180,7 @@ public final class PersonalizeSelfTest {
                     + DISPLAY_NAME.getBytes(StandardCharsets.UTF_8).length;
             byte[] expectedClass = CLASS_CODE.getBytes(StandardCharsets.US_ASCII);
             byte[] expectedMajor = "Công nghệ thông tin".getBytes(StandardCharsets.UTF_8);
-            check("PZ14", "PERSONALIZE từ UI gửi extension lớp và ngành schema v2",
+            check("PZ14", "PERSONALIZE từ UI gửi extension lớp và ngành hồ sơ đầy đủ",
                     sent[extensionOffset] == expectedClass.length
                             && java.util.Arrays.equals(expectedClass,
                                     java.util.Arrays.copyOfRange(sent, extensionOffset + 1,

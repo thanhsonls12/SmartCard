@@ -1,4 +1,7 @@
-package vn.labaccess.card;
+package vn.labaccess.card.state;
+
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.transaction.VisitLedger;
 
 import javacard.framework.Util;
 

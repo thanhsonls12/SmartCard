@@ -275,7 +275,7 @@ public final class StaffSessionLossVerify {
             }
             if (instruction == 0x11) {
                 byte[] status = ByteBuffer.allocate(50).put("LABACCESS".getBytes(java.nio.charset.StandardCharsets.US_ASCII))
-                        .put((byte) 1).put((byte) 7).put(RecoveryCardFixture.AID).put((byte) CardLifecycle.ISSUED)
+                        .put((byte) 2).put((byte) 7).put(RecoveryCardFixture.AID).put((byte) CardLifecycle.ISSUED)
                         .put(HexFormat.of().parseHex(card.cardId)).putShort((short) card.balance).putInt(card.counter)
                         .put((byte) 0).put(new byte[16]).array();
                 return RecoveryCardFixture.response(status, Sw.OK);

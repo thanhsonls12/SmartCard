@@ -377,7 +377,7 @@ public final class RoleLedgerDisplayVerify {
             }
             if (instruction == 0x10 || instruction == 0x11) {
                 byte[] state = ByteBuffer.allocate(50).put("LABACCESS".getBytes(StandardCharsets.US_ASCII))
-                        .put((byte) 1).put((byte) 7).put(RecoveryCardFixture.AID).put((byte) CardLifecycle.ISSUED)
+                        .put((byte) 2).put((byte) 7).put(RecoveryCardFixture.AID).put((byte) CardLifecycle.ISSUED)
                         .put(HexFormat.of().parseHex(card.cardId)).putShort((short) card.balance).putInt(card.counter)
                         .put((byte) (visit == null ? 0 : 1)).put(visit == null ? new byte[16] : HexFormat.of().parseHex(visit)).array();
                 return RecoveryCardFixture.response(state, Sw.OK);

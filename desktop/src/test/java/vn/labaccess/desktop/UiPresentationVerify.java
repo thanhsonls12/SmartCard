@@ -66,7 +66,8 @@ public final class UiPresentationVerify {
     public static void main(String[] args) throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<Throwable> failure = new AtomicReference<>();
-        Platform.startup(() -> {
+        Platform.startup(() -> Platform.setImplicitExit(false));
+        Platform.runLater(() -> {
             try {
                 UiTheme.apply(new javafx.scene.Scene(new VBox()));
                 historyStates();
@@ -207,8 +208,9 @@ public final class UiPresentationVerify {
         CardIdentityPanel identity = new CardIdentityPanel();
         CardStatus status = new CardStatus(1, CardLifecycle.ISSUED, "F04C4142010101", CARD_ID,
                 CardStatus.StateSource.STUDENT, 5, 1, false, "");
-        Profile profile = new Profile(1, "SV2024001", "Nguyễn Thị Phương Thảo", 30);
-        byte[] photo = new byte[4096];
+        Profile profile = new Profile(2, "SV2024001", "Nguyễn Thị Phương Thảo", 30, "CNTT1", "");
+        byte[] photo = vn.labaccess.desktop.ui.photo.PhotoDraft.fromImage(
+                new java.awt.image.BufferedImage(180, 240, java.awt.image.BufferedImage.TYPE_INT_RGB));
         identity.show(status, profile, photo, false);
         check("operator sees student identity", hasText(identity.node(), "Nguyễn Thị Phương Thảo")
                 && hasText(identity.node(), "Mã sinh viên: SV2024001"));
@@ -436,23 +438,23 @@ public final class UiPresentationVerify {
                         throw new AssertionError("Selecting a photo must not start card I/O");
                     }, ignored -> { });
             panel.setEnabled(true, null);
-            check("invalid initial photo shows nearby error", !panel.loadDraft(invalid)
+            check("invalid initial photo shows nearby error", !PhotoDraftAwait.await(panel.loadDraft(invalid))
                     && !panel.hasDraft()
                     && hasText(panel.node(), "Không đọc được ảnh. Chọn tệp ảnh khác."));
-            check("valid photo clears selection error", panel.loadDraft(valid)
+            check("valid photo clears selection error", PhotoDraftAwait.await(panel.loadDraft(valid))
                     && !hasText(panel.node(), "Không đọc được ảnh. Chọn tệp ảnh khác."));
             byte[] previous = panel.draftBytes();
             String status = panel.statusText();
-            check("invalid replacement preserves draft and its description", !panel.loadDraft(invalid)
+            check("invalid replacement preserves draft and its description", !PhotoDraftAwait.await(panel.loadDraft(invalid))
                     && java.util.Arrays.equals(previous, panel.draftBytes())
                     && status.equals(panel.statusText())
                     && hasText(panel.node(), "Không đọc được ảnh mới. Đang giữ ảnh nháp trước đó."));
             for (int width : new int[] {420, 820}) {
-                verifyFieldErrors(panel.node(), width, () -> panel.loadDraft(invalid));
+                verifyFieldErrors(panel.node(), width, () -> PhotoDraftAwait.await(panel.loadDraft(invalid)));
             }
-            check("valid replacement clears its error", panel.loadDraft(valid)
+            check("valid replacement clears its error", PhotoDraftAwait.await(panel.loadDraft(valid))
                     && !hasText(panel.node(), "Không đọc được ảnh mới. Đang giữ ảnh nháp trước đó."));
-            panel.loadDraft(invalid);
+            PhotoDraftAwait.await(panel.loadDraft(invalid));
             panel.resetView();
             check("reset clears draft selection errors", !panel.hasDraft()
                     && panel.node().lookupAll(".la-field-error").stream()

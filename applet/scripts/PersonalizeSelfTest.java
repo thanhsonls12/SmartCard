@@ -102,7 +102,7 @@ public final class PersonalizeSelfTest {
     private static final int META_OFFSET_CIPHERTEXT_HASH = 33;
     private static final int META_CIPHERTEXT_HASH_LENGTH = 32;
     private static final int PROFILE_PLAINTEXT_LENGTH =
-            1 + 1 + "SV2024001".length() + 1 + "Nguyen Van A".length();
+            1 + 1 + "SV2024001".length() + 1 + "Nguyen Van A".length() + 7;
 
     private static final byte[] CARD_ID = hex("A1B2C3D411223344");
     private static final byte[] STUDENT_ID = ascii("SV2024001");
@@ -151,21 +151,13 @@ public final class PersonalizeSelfTest {
                     throw new IllegalArgumentException("invalid profile rollback mode");
                 }
                 failed += ProfileRollbackCases.run(channel, adminPin, studentPin, identityFault);
-                if (identityFault) {
-                    if (!removeTestInstance(propertiesPath, channel)
-                            || !installTestInstance(propertiesPath, channel, adminPin)) {
-                        throw new IllegalStateException("rollback fresh test instance failed");
-                    }
-                    selectTestInstance(channel);
-                    failed += ProfileRollbackCases.runLegacyUpgrade(channel, adminPin, studentPin);
-                }
-            } else if (Boolean.getBoolean("labaccess.profileV2Only")) {
+            } else if (Boolean.getBoolean("labaccess.profileOnly")) {
                 CardChannel current = channel;
                 byte[] provisioningPin = adminPin;
-                failed += ProfileV2Cases.run(channel, adminPin, studentPin, () -> {
+                failed += ProfileCases.run(channel, adminPin, studentPin, () -> {
                     if (!removeTestInstance(propertiesPath, current)
                             || !installTestInstance(propertiesPath, current, provisioningPin)) {
-                        throw new IllegalStateException("profile v2 fresh instance failed");
+                        throw new IllegalStateException("profile fresh instance failed");
                     }
                     selectTestInstance(current);
                 });
@@ -262,7 +254,10 @@ public final class PersonalizeSelfTest {
             }
         } catch (Exception exception) {
             failed++;
-            log("SUITE FAILED: " + exception.getClass().getSimpleName());
+            log("SUITE FAILED: " + exception);
+            for (StackTraceElement frame : exception.getStackTrace()) {
+                log("    at " + frame);
+            }
         } finally {
             if (testInstanceMayExist && !removeTestInstance(propertiesPath, channel)) {
                 failed++;
@@ -483,11 +478,11 @@ public final class PersonalizeSelfTest {
         byte[] metadata = metadataResponse.getData();
         recordBoolean("S04", "metadata dai " + PROFILE_META_LENGTH + " byte",
                 metadata.length == PROFILE_META_LENGTH);
-        recordBoolean("S05", "recordVersion/algorithmId/schema deu 01",
+        recordBoolean("S05", "recordVersion/algorithmId 01, schema 02",
                 metadata.length == PROFILE_META_LENGTH
                         && metadata[META_OFFSET_RECORD_VERSION] == 1
                         && metadata[META_OFFSET_ALGORITHM_ID] == 1
-                        && metadata[META_OFFSET_SCHEMA_VERSION] == 1);
+                        && metadata[META_OFFSET_SCHEMA_VERSION] == 2);
         recordBoolean("S06", "ciphertextLength khop do dai ho so",
                 metadata.length == PROFILE_META_LENGTH
                         && metadataCiphertextLength(metadata) == PROFILE_PLAINTEXT_LENGTH);
@@ -1557,14 +1552,15 @@ public final class PersonalizeSelfTest {
     }
 
     private static byte[] expectedProfile() {
-        byte[] buffer = new byte[1 + 1 + STUDENT_ID.length + 1 + DISPLAY_NAME.length];
+        byte[] buffer = new byte[PROFILE_PLAINTEXT_LENGTH];
         int offset = 0;
-        buffer[offset++] = 1;
+        buffer[offset++] = 2;
         buffer[offset++] = (byte) STUDENT_ID.length;
         System.arraycopy(STUDENT_ID, 0, buffer, offset, STUDENT_ID.length);
         offset += STUDENT_ID.length;
         buffer[offset++] = (byte) DISPLAY_NAME.length;
         System.arraycopy(DISPLAY_NAME, 0, buffer, offset, DISPLAY_NAME.length);
+        System.arraycopy(profileFields(), 0, buffer, offset + DISPLAY_NAME.length, 7);
         return buffer;
     }
 
@@ -1614,7 +1610,10 @@ public final class PersonalizeSelfTest {
         payload = validPayload(adminPin, studentPin);
         int nameLengthOffset = studentPinOffset + 6;
         payload[nameLengthOffset] = 0;
-        payload = Arrays.copyOf(payload, nameLengthOffset + 1);
+        byte[] emptyName = Arrays.copyOf(payload, nameLengthOffset + 1 + 7);
+        System.arraycopy(profileFields(), 0, emptyName, nameLengthOffset + 1, 7);
+        clear(payload);
+        payload = emptyName;
         record("T07", "displayNameLength bang 0", SW_WRONG_DATA,
                 transmit(channel, personalizeCommand(payload)).getSW());
         clear(payload);
@@ -1990,12 +1989,16 @@ public final class PersonalizeSelfTest {
         recordBoolean("T16-P256", "Node crypto chap nhan P-256", process.waitFor() == 0);
     }
 
+    private static byte[] profileFields() {
+        return new byte[] {5, 'C', 'N', 'T', 'T', '1', 0};
+    }
+
     private static byte[] validPayload(byte[] adminPin, byte[] studentPin) {
         return validPayload(adminPin, studentPin, STUDENT_ID);
     }
 
     private static byte[] validPayload(byte[] adminPin, byte[] studentPin, byte[] studentId) {
-        byte[] payload = new byte[25 + studentId.length + DISPLAY_NAME.length];
+        byte[] payload = new byte[25 + studentId.length + DISPLAY_NAME.length + 7];
         int offset = 0;
         payload[offset++] = 8;
         System.arraycopy(adminPin, 0, payload, offset, 8);
@@ -2009,6 +2012,7 @@ public final class PersonalizeSelfTest {
         offset += studentPin.length;
         payload[offset++] = (byte) DISPLAY_NAME.length;
         System.arraycopy(DISPLAY_NAME, 0, payload, offset, DISPLAY_NAME.length);
+        System.arraycopy(profileFields(), 0, payload, offset + DISPLAY_NAME.length, 7);
         return payload;
     }
 

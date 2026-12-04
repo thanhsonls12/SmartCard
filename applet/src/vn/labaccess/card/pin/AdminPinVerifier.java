@@ -1,14 +1,17 @@
-package vn.labaccess.card;
+package vn.labaccess.card.pin;
+
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.ISOException;
 import javacard.framework.OwnerPIN;
 
-final class AdminPinVerifier {
+public final class AdminPinVerifier {
 
     private AdminPinVerifier() {
     }
 
-    static void verify(OwnerPIN adminPin, byte[] buffer, short offset) {
+    public static void verify(OwnerPIN adminPin, byte[] buffer, short offset) {
         if (adminPin.getTriesRemaining() == (byte) 0) {
             ISOException.throwIt(Sw.PIN_BLOCKED);
         }

@@ -1,14 +1,16 @@
-package vn.labaccess.card;
+package vn.labaccess.card.transaction;
+
+import vn.labaccess.card.protocol.Protocol;
 
 import javacard.security.ECPrivateKey;
 import javacard.security.Signature;
 
-final class ReceiptSigner {
+public final class ReceiptSigner {
 
     private final Signature ecdsa;
     private final ECPrivateKey privateKey;
 
-    ReceiptSigner(ECPrivateKey privateKey) {
+    public ReceiptSigner(ECPrivateKey privateKey) {
         this.privateKey = privateKey;
         ecdsa = Signature.getInstance(Signature.ALG_ECDSA_SHA_256, false);
     }

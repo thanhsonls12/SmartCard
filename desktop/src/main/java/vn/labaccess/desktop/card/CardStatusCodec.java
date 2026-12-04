@@ -12,7 +12,6 @@ public final class CardStatusCodec {
         }
     }
 
-    private static final int PROTOCOL_VERSION = 0x01;
     private static final int OFFSET_PROTOCOL_VERSION = 9;
     private static final int OFFSET_AID_LENGTH = 10;
     private static final int OFFSET_INSTANCE_AID = 11;
@@ -44,9 +43,9 @@ public final class CardStatusCodec {
             return fail("GET_STATUS sai magic | kết luận: CHƯA SẴN SÀNG");
         }
         int version = data[OFFSET_PROTOCOL_VERSION] & 0xFF;
-        if (version != PROTOCOL_VERSION) {
-            return fail(String.format("GET_STATUS protocol=%02X không hỗ trợ"
-                    + " | kết luận: CHƯA SẴN SÀNG", version));
+        if (version != CardProtocol.VERSION) {
+            return fail(String.format("GET_STATUS protocol=%02X không hỗ trợ; "
+                    + "cần nạp applet hiện hành | kết luận: CHƯA SẴN SÀNG", version));
         }
 
         int aidLength = data[OFFSET_AID_LENGTH] & 0xFF;

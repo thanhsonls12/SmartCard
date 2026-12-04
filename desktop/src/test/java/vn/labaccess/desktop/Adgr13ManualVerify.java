@@ -61,7 +61,7 @@ public final class Adgr13ManualVerify {
         CardGateway kiosk = open(host, port, apdus);
         try {
             require(kiosk.identify().ok() && kiosk.personalize(admin.clone(), cardId, studentId,
-                    student.clone(), "Do Van E").ok(), "phat hanh");
+                    student.clone(), "Do Van E", "CNTT1").ok(), "phat hanh");
             require(kiosk.identify().ok(), "nhan dien");
             enroll(kiosk, backend, cardId, studentId);
             bind(kiosk, backend, ledger);

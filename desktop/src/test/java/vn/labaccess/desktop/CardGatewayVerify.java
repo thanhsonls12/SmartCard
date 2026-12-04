@@ -149,6 +149,18 @@ public final class CardGatewayVerify {
                 offline.checkStatus(statusApdu(0x01, "0123456789ABCDEF"), AID, publicSource).ok(), true);
         record("V08", "AID tra ve khac AID yeu cau bi tu choi",
                 offline.checkStatus(statusApdu(0x00, "0000000000000000"), WRONG_AID, publicSource).ok(), false);
+        byte[] outdated = statusApdu(0x01, CARD_ID).getBytes();
+        outdated[9] = 0x01;
+        CardGateway outdatedGateway = new CardGateway(scriptedChannel(command ->
+                command.getINS() == 0xA4 ? response(Sw.OK) : new ResponseAPDU(outdated)));
+        try {
+            CardOperationResult rejected = outdatedGateway.identifyWith(AID);
+            record("V09", "applet cu bi chan ngay nhan dien, khong bao san sang",
+                    !rejected.ok() && !outdatedGateway.isReady() && outdatedGateway.status() == null
+                            && rejected.text().contains("nạp applet hiện hành"), true);
+        } catch (CardException exception) {
+            record("V09", "applet cu bi chan ngay nhan dien, khong bao san sang", false, true);
+        }
 
         CardGateway stateGateway = new CardGateway(HOST, PORT);
         record("V10", "GET_STATUS public chi chap nhan schema 27 byte",
@@ -1426,30 +1438,30 @@ public final class CardGatewayVerify {
         String name = "Nguyễn Văn Ánh";
         try {
             record("K01", "input hop le -> khong co loi dinh dang",
-                    PersonalizeRequest.problem(adminPin, cardId, studentId, studentPin, name) == null, true);
+                    PersonalizeRequest.problem(adminPin, cardId, studentId, studentPin, name, "CNTT1") == null, true);
 
             record("K02", "admin PIN 7 chu so bi chan",
                     PersonalizeRequest.problem(
-                            sampleDigits(7), cardId, studentId, studentPin, name) != null, true);
+                            sampleDigits(7), cardId, studentId, studentPin, name, "CNTT1") != null, true);
             char[] adminLetters = "abcdefgh".toCharArray();
             record("K03", "admin PIN co chu cai bi chan",
                     PersonalizeRequest.problem(
-                            adminLetters, cardId, studentId, studentPin, name) != null, true);
+                            adminLetters, cardId, studentId, studentPin, name, "CNTT1") != null, true);
             record("K04", "cardId toan 00 bi chan",
                     PersonalizeRequest.problem(
-                            adminPin, "0000000000000000", studentId, studentPin, name) != null, true);
+                            adminPin, "0000000000000000", studentId, studentPin, name, "CNTT1") != null, true);
             record("K05", "cardId sai do dai hex bi chan",
                     PersonalizeRequest.problem(
-                            adminPin, "A1B2C3", studentId, studentPin, name) != null, true);
+                            adminPin, "A1B2C3", studentId, studentPin, name, "CNTT1") != null, true);
             record("K06", "studentId rong bi chan",
                     PersonalizeRequest.problem(
-                            adminPin, cardId, "", studentPin, name) != null, true);
+                            adminPin, cardId, "", studentPin, name, "CNTT1") != null, true);
             record("K07", "studentId 11 ky tu bi chan",
                     PersonalizeRequest.problem(
-                            adminPin, cardId, "A".repeat(11), studentPin, name) != null, true);
+                            adminPin, cardId, "A".repeat(11), studentPin, name, "CNTT1") != null, true);
             record("K08", "studentId chu thuong duoc chap nhan",
                     PersonalizeRequest.problem(
-                            adminPin, cardId, "sv2024001", studentPin, name) == null, true);
+                            adminPin, cardId, "sv2024001", studentPin, name, "CNTT1") == null, true);
             for (String invalid : new String[] {"AB12345", "SV2024-01", "SV2024_01",
                     " SV2024001", "SV2024001 ", "SV2024001\n", "ß1234567", "ＳＶ2024001"}) {
                 record("K08-INVALID", "studentId ngoai quy tac bi chan",
@@ -1460,31 +1472,31 @@ public final class CardGatewayVerify {
             record("K08-MAX", "studentId 10 ky tu hop le",
                     PersonalizeRequest.studentIdProblem("AB12345678") == null, true);
             byte[] mixedCase = PersonalizeRequest.payload(
-                    adminPin, cardId, "sV2024001", studentPin, name);
+                    adminPin, cardId, "sV2024001", studentPin, name, "CNTT1");
             record("K08-UPPER", "payload luu studentId in hoa",
                     new String(Arrays.copyOfRange(mixedCase, 18, 27),
                             java.nio.charset.StandardCharsets.US_ASCII).equals("SV2024001"), true);
             Arrays.fill(mixedCase, (byte) 0);
             record("K09", "student PIN 5 chu so bi chan",
                     PersonalizeRequest.problem(
-                            adminPin, cardId, studentId, sampleDigits(5), name) != null, true);
+                            adminPin, cardId, studentId, sampleDigits(5), name, "CNTT1") != null, true);
             record("K10", "ten hien thi rong bi chan",
                     PersonalizeRequest.problem(
-                            adminPin, cardId, studentId, studentPin, "") != null, true);
+                            adminPin, cardId, studentId, studentPin, "", "CNTT1") != null, true);
             record("K11", "ten hien thi 97 byte bi chan",
                     PersonalizeRequest.problem(
-                            adminPin, cardId, studentId, studentPin, "a".repeat(97)) != null, true);
+                            adminPin, cardId, studentId, studentPin, "a".repeat(97), "CNTT1") != null, true);
 
             byte[] ascii = PersonalizeRequest.payload(
-                    adminPin, cardId, studentId, studentPin, "Nguyen Van A");
+                    adminPin, cardId, studentId, studentPin, "Nguyen Van A", "CNTT1");
             record("K12", "Lc = 25 + studentId + ten (ASCII)",
-                    ascii.length, 25 + studentId.length() + "Nguyen Van A".length());
+                    ascii.length, 25 + studentId.length() + "Nguyen Van A".length() + 7);
 
             byte[] multibyte = PersonalizeRequest.payload(
-                    adminPin, cardId, studentId, studentPin, name);
+                    adminPin, cardId, studentId, studentPin, name, "CNTT1");
             int nameBytes = name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
             record("K13", "Lc tinh theo byte UTF-8, khong theo ky tu",
-                    multibyte.length, 25 + studentId.length() + nameBytes);
+                    multibyte.length, 25 + studentId.length() + nameBytes + 7);
             record("K14", "byte UTF-8 nhieu hon so ky tu",
                     nameBytes > name.length(), true);
 
@@ -1503,8 +1515,8 @@ public final class CardGatewayVerify {
                     ascii[pinOffset + 6] & 0xFF, "Nguyen Van A".length());
 
             byte[] maxSized = PersonalizeRequest.payload(
-                    adminPin, cardId, "A".repeat(10), studentPin, "a".repeat(96));
-            record("K21", "Lc toi da 131 voi studentId 10 + ten 96", maxSized.length, 131);
+                    adminPin, cardId, "A".repeat(10), studentPin, "a".repeat(96), "CNTT1");
+            record("K21", "Lc 138 voi studentId 10 + ten 96 + lop", maxSized.length, 138);
 
             Arrays.fill(ascii, (byte) 0);
             Arrays.fill(multibyte, (byte) 0);
@@ -1539,7 +1551,7 @@ public final class CardGatewayVerify {
                     return response(Sw.INS_NOT_SUPPORTED);
                 }));
                 CardOperationResult result = gateway.personalize(
-                        adminPin, CARD_ID, "SV2024001", studentPin, "Nguyen Van A");
+                        adminPin, CARD_ID, "SV2024001", studentPin, "Nguyen Van A", "CNTT1");
                 boolean okText = result.ok() == wantOk[index]
                         && result.text().contains(expects[index])
                         && !mentionsDigits(result.text(), adminPin)
@@ -1550,7 +1562,7 @@ public final class CardGatewayVerify {
                     record("Q09", "gui Case 4S: Lc dung byte, Le=00",
                             captured[0] != null
                             && captured[0].getNc() == 25 + "SV2024001".length()
-                                    + "Nguyen Van A".length()
+                                    + "Nguyen Van A".length() + 7
                             && captured[0].getNe() == 256, true);
                     record("Q10", "P1/P2 = 0000",
                             captured[0] != null && captured[0].getP1() == 0
@@ -1939,16 +1951,16 @@ public final class CardGatewayVerify {
         System.out.println("--- Nhom L: parser ho so + metadata + SW (offline) ---");
 
         ProfileCodec.Parse valid = ProfileCodec.parse(profileResponse("SV2024-001", PROFILE_NAME));
-        record("L01", "ho so schema v1 hop le -> parse PASS",
+        record("L01", "ho so day du hop le -> parse PASS",
                 valid.ok() && "SV2024-001".equals(valid.profile().studentId()), true);
         record("L02", "displayName tieng Viet giu nguyen so byte UTF-8",
                 valid.ok() && valid.profile().displayNameBytes() == 18
                 && valid.profile().displayNameCodePoints() == 14, true);
         record("L03", "wireLength tinh dung tu schema",
-                valid.ok() && valid.profile().wireLength() == 3 + 10 + 18, true);
+                valid.ok() && valid.profile().wireLength() == 3 + 10 + 18 + 7, true);
 
-        record("L04", "schemaVersion 02 bi tu choi",
-                !ProfileCodec.parse(withByte(profileResponse("SV2024-001", "A"), 0, 0x02)).ok(), true);
+        record("L04", "schemaVersion 01 bi tu choi",
+                !ProfileCodec.parse(withByte(profileResponse("SV2024-001", "A"), 0, 0x01)).ok(), true);
         record("L05", "studentIdLength 0 bi tu choi",
                 !ProfileCodec.parse(withByte(profileResponse("SV2024-001", "A"), 1, 0x00)).ok(), true);
         record("L06", "studentId chu thuong bi tu choi",
@@ -1962,7 +1974,7 @@ public final class CardGatewayVerify {
         record("L09", "response thua byte bi tu choi", !ProfileCodec.parse(extra).ok(), true);
 
         byte[] loneContinuation = profileResponse("SV2024-001", "A");
-        loneContinuation[loneContinuation.length - 1] = (byte) 0x80;
+        loneContinuation[13] = (byte) 0x80;
         record("L10", "UTF-8 khong hop le (byte noi don le) bi tu choi",
                 !ProfileCodec.parse(loneContinuation).ok(), true);
         record("L11", "UTF-8 byte đơn 0xC0 bị từ chối",
@@ -1974,25 +1986,25 @@ public final class CardGatewayVerify {
         record("L12", "UTF-8 4 byte hop le -> 1 code point",
                 emojiParse.ok() && emojiParse.profile().displayNameCodePoints() == 5, true);
 
-        ProfileMetaCodec.Parse meta = ProfileMetaCodec.parse(metaResponse(1, 1, 1, 20));
+        ProfileMetaCodec.Parse meta = ProfileMetaCodec.parse(metaResponse(1, 1, 2, 20));
         record("L13", "metadata 65 byte hop le -> parse PASS",
                 meta.ok() && meta.meta().ciphertextLength() == 20
                 && meta.meta().nonceHex().length() == 24
                 && meta.meta().tagHex().length() == 32
                 && meta.meta().ciphertextHashHex().length() == 64, true);
         record("L14", "metadata 64 byte bi tu choi",
-                !ProfileMetaCodec.parse(Arrays.copyOf(metaResponse(1, 1, 1, 20), 64)).ok(), true);
+                !ProfileMetaCodec.parse(Arrays.copyOf(metaResponse(1, 1, 2, 20), 64)).ok(), true);
         record("L15", "recordVersion 02 bi tu choi",
                 !ProfileMetaCodec.parse(metaResponse(2, 1, 1, 20)).ok(), true);
         record("L16", "algorithmId 02 bi tu choi",
                 !ProfileMetaCodec.parse(metaResponse(1, 2, 1, 20)).ok(), true);
         record("L17", "profileSchemaVersion 03 bi tu choi",
                 !ProfileMetaCodec.parse(metaResponse(1, 1, 3, 20)).ok(), true);
-        ProfileMetaCodec.Parse v2Meta = ProfileMetaCodec.parse(metaResponse(1, 1, 2, 20));
+        ProfileMetaCodec.Parse completeMeta = ProfileMetaCodec.parse(metaResponse(1, 1, 2, 20));
         record("L17A", "profileSchemaVersion 02 duoc chap nhan",
-                v2Meta.ok() && v2Meta.meta().schemaVersion() == 2, true);
+                completeMeta.ok() && completeMeta.meta().schemaVersion() == 2, true);
         record("L18", "ciphertextLength 0 bi tu choi",
-                !ProfileMetaCodec.parse(metaResponse(1, 1, 1, 0)).ok(), true);
+                !ProfileMetaCodec.parse(metaResponse(1, 1, 2, 0)).ok(), true);
 
         record("L19", "GET_PROFILE 6982 -> bao thieu quyen student",
                 profileText(response(Sw.SECURITY_NOT_SATISFIED)).contains("thiếu quyền student"), true);
@@ -2048,13 +2060,15 @@ public final class CardGatewayVerify {
     }
 
     private static byte[] profileResponse(String studentId, byte[] displayName) {
-        byte[] data = new byte[3 + studentId.length() + displayName.length];
-        data[0] = 0x01;
+        byte[] data = new byte[3 + studentId.length() + displayName.length + 7];
+        data[0] = 0x02;
         data[1] = (byte) studentId.length();
         System.arraycopy(studentId.getBytes(java.nio.charset.StandardCharsets.US_ASCII), 0,
                 data, 2, studentId.length());
         data[2 + studentId.length()] = (byte) displayName.length;
         System.arraycopy(displayName, 0, data, 3 + studentId.length(), displayName.length);
+        byte[] fields = {5, 'C', 'N', 'T', 'T', '1', 0};
+        System.arraycopy(fields, 0, data, 3 + studentId.length() + displayName.length, fields.length);
         return data;
     }
 
@@ -2124,8 +2138,8 @@ public final class CardGatewayVerify {
             Profile profile = gateway.lastProfile();
             record("L30", "VERIFY + GET_PROFILE -> 9000, parser PASS",
                     read.ok() && read.text().contains("parser=PASS") && profile != null, true);
-            record("L31", "ho so dung schema v1",
-                    profile != null && profile.schemaVersion() == 0x01, true);
+            record("L31", "ho so dung schema",
+                    profile != null && profile.schemaVersion() == 0x02, true);
             if (expectedDisplayName == null) {
                 skip("L32", "displayName khop du lieu luc PERSONALIZE",
                         "the da ISSUED truoc phien chay");
@@ -2350,7 +2364,7 @@ public final class CardGatewayVerify {
                 skip("W04", "admin PIN sai khong doi lifecycle", "chua bat -Dlabaccess.personalize");
             } else {
                 CardOperationResult wrong = gateway.personalize(
-                        wrongAdmin, CARD_ID, studentId, studentPin, displayName);
+                        wrongAdmin, CARD_ID, studentId, studentPin, displayName, "CNTT1");
                 record("W03", "admin PIN sai -> 63Cx, khong lo PIN",
                         !wrong.ok() && wrong.text().contains("admin PIN sai")
                         && wrong.text().contains("63C")
@@ -2364,7 +2378,7 @@ public final class CardGatewayVerify {
                         && gateway.status().cardId().equals("0000000000000000"), true);
 
                 CardOperationResult first = gateway.personalize(
-                        adminPin, CARD_ID, studentId, studentPin, displayName);
+                        adminPin, CARD_ID, studentId, studentPin, displayName, "CNTT1");
                 System.out.println("    " + first.text());
                 record("W01", "PERSONALIZE the moi -> 9000 + ISSUED + cardId",
                         first.ok() && first.text().contains("SW=9000"), true);
@@ -2378,7 +2392,7 @@ public final class CardGatewayVerify {
             }
 
             CardOperationResult second = gateway.personalize(
-                    adminPin, CARD_ID, studentId, studentPin, displayName);
+                    adminPin, CARD_ID, studentId, studentPin, displayName, "CNTT1");
             record("W05", "PERSONALIZE lan hai bi tu choi 6985",
                     !second.ok() && second.text().contains("6985")
                     && !mentionsDigits(second.text(), adminPin), true);
@@ -2656,7 +2670,13 @@ public final class CardGatewayVerify {
     }
 
     private static int gray(byte[] photo, int column, int row) {
-        return photo[row * PHOTO_WIDTH + column] & 0xFF;
+        try {
+            var decoded = vn.labaccess.desktop.card.PhotoImage.decodeJpeg(photo);
+            return decoded.getRGB(column * (decoded.getWidth() - 1) / (PHOTO_WIDTH - 1),
+                    row * (decoded.getHeight() - 1) / (PHOTO_WIDTH - 1)) & 0xFF;
+        } catch (java.io.IOException failure) {
+            throw new AssertionError("Không giải mã được JPEG nháp", failure);
+        }
     }
 
     private static int grey(int value) {
@@ -2680,19 +2700,18 @@ public final class CardGatewayVerify {
                         && gray(quadrants, 8, 55) < gray(quadrants, 55, 55), true);
 
         byte[] transparent = PhotoDraft.fromImage(sampleImage(64, 64, (x, y) -> 0x00000000));
-        record("PH52", "alpha trong suốt ghép lên nền trắng nên ra 255",
-                transparent[0] == (byte) 0xFF && transparent[PHOTO_LENGTH - 1] == (byte) 0xFF, true);
+        record("PH52", "alpha trong suốt ghép lên nền trắng trước khi mã hóa JPEG",
+                gray(transparent, 0, 0) == 255 && gray(transparent, 63, 63) == 255, true);
 
         byte[] uniform = PhotoDraft.fromImage(sampleImage(64, 64, (x, y) -> grey(77)));
         boolean allSame = true;
-        for (byte value : uniform) {
-            if ((value & 0xFF) != 77) {
-                allSame = false;
-                break;
+        for (int row = 0; row < 64; row += 8) {
+            for (int column = 0; column < 64; column += 8) {
+                allSame &= Math.abs(gray(uniform, column, row) - 77) <= 2;
             }
         }
-        record("PH53", "ảnh xám đều 64×64 giữ nguyên 77 ở mọi byte (không lệch grayscale)",
-                allSame && uniform.length == PHOTO_LENGTH, true);
+        record("PH53", "JPEG xám đều giữ mức 77 trong sai số lượng tử và không vượt 12 KiB",
+                allSame && vn.labaccess.desktop.card.PhotoImage.validJpeg(uniform), true);
 
         byte[] croppedSides = PhotoDraft.fromImage(sampleImage(128, 32, (x, y) -> {
             if (x < 8 || x >= 120) {
@@ -2715,14 +2734,21 @@ public final class CardGatewayVerify {
     }
 
     private static byte[] syntheticPhoto() {
-        byte[] image = new byte[PHOTO_LENGTH];
-        for (int row = 0; row < 64; row++) {
-            for (int column = 0; column < 64; column++) {
-                int index = row * 64 + column;
-                int value = ((row / 8) % 2 == 0) ? (column * 4) : (255 - row * 4);
-                image[index] = (byte) ((row % 8 == 0) ? 0xFF : value & 0xFF);
-            }
+        byte[] jpeg = PhotoDraft.fromImage(sampleImage(180, 240,
+                (x, y) -> x < 90 ? 0xFFFF2020 : 0xFF2040FF));
+        int padding = PHOTO_LENGTH - jpeg.length - 4;
+        if (padding < 0) {
+            throw new AssertionError("JPEG fixture exceeds padded length");
         }
+        // A legal JPEG comment makes this fixture exactly 4096 bytes, not RAW8.
+        byte[] image = new byte[PHOTO_LENGTH];
+        image[0] = jpeg[0];
+        image[1] = jpeg[1];
+        image[2] = (byte) 0xFF;
+        image[3] = (byte) 0xFE;
+        image[4] = (byte) ((padding + 2) >>> 8);
+        image[5] = (byte) (padding + 2);
+        System.arraycopy(jpeg, 2, image, padding + 6, jpeg.length - 2);
         return image;
     }
 
@@ -2790,6 +2816,11 @@ public final class CardGatewayVerify {
             if (ins != 0x32 && ins != 0x33 && ins != 0x35) {
                 sessionOpen = false;
             }
+            if (ins == 0x37) {
+                return responseWithData(new byte[] {1, 2, (byte) 180, (byte) 240,
+                        (byte) (ready ? PHOTO_LENGTH >>> 8 : 0),
+                        (byte) (ready ? PHOTO_LENGTH : 0), (byte) (ready ? 1 : 0)}, Sw.OK);
+            }
             if (ins == 0x32) {
                 return begin(command);
             }
@@ -2813,7 +2844,7 @@ public final class CardGatewayVerify {
             if (ready || sessionOpen) {
                 return response(Sw.CONDITIONS_NOT_SATISFIED);
             }
-            if (data[8] != 0x01 || data[9] != 64 || data[10] != 64
+            if (data[8] != 0x02 || (data[9] & 255) != 180 || (data[10] & 255) != 240
                     || ((data[11] & 0xFF) << 8 | (data[12] & 0xFF)) != PHOTO_LENGTH) {
                 return response(Sw.WRONG_DATA);
             }
@@ -2887,6 +2918,9 @@ public final class CardGatewayVerify {
             if (sessionOffset < PHOTO_LENGTH) {
                 return response(Sw.CONDITIONS_NOT_SATISFIED);
             }
+            if (!vn.labaccess.desktop.card.PhotoImage.validJpeg(photo)) {
+                return response(Sw.WRONG_DATA);
+            }
             ready = true;
             return response(Sw.OK);
         }
@@ -2930,6 +2964,28 @@ public final class CardGatewayVerify {
         }
     }
 
+    private static byte[] jpegPhotoBegin() {
+        return ByteBuffer.allocate(PHOTO_BEGIN_LENGTH)
+                .put(ADMIN_PIN_TEXT.getBytes(java.nio.charset.StandardCharsets.US_ASCII))
+                .put((byte) 2).put((byte) 180).put((byte) 240).putShort((short) PHOTO_LENGTH).array();
+    }
+
+    private static void seedPhoto(PhotoCard card, byte[] image) {
+        // Seed a current-format JPEG through the same chunk protocol.
+        if (card.apply(new CommandAPDU(0x80, 0x32, 0, 0, jpegPhotoBegin())).getSW() != Sw.OK) {
+            throw new AssertionError("JPEG fixture BEGIN failed");
+        }
+        for (int offset = 0; offset < image.length; offset += PHOTO_CHUNK) {
+            if (card.apply(new CommandAPDU(0x80, 0x33, offset >> 8, offset & 255,
+                    java.util.Arrays.copyOfRange(image, offset, offset + PHOTO_CHUNK))).getSW() != Sw.OK) {
+                throw new AssertionError("JPEG fixture chunk failed");
+            }
+        }
+        if (card.apply(new CommandAPDU(0x80, 0x35, 0, 0)).getSW() != Sw.OK) {
+            throw new AssertionError("JPEG fixture FINISH failed");
+        }
+    }
+
     private static void checkPhotoOffline() throws CardException {
         PhotoCard card = new PhotoCard();
         CardGateway gateway = readyGateway(issuedChannel(command -> {
@@ -2941,11 +2997,11 @@ public final class CardGatewayVerify {
 
         byte[] image = syntheticPhoto();
         CardOperationResult upload = gateway.uploadPhoto(image, ADMIN_PIN_TEXT.toCharArray());
-        record("PH01", "uploadPhoto đủ 4096 byte trả 9000 và FINISH đúng một lần",
+        record("PH01", "desktop ghi JPEG màu và FINISH một lần",
                 upload.ok() && card.finishCount() == 1, true);
-        record("PH02", "số byte thẻ nhận đúng 4096", card.receivedBytes(), PHOTO_LENGTH);
-        record("PH03", "số chunk thẻ nhận đúng 32", card.chunksAccepted(), 32);
-        record("PH04", "ảnh trên thẻ khớp từng byte với nguồn",
+        record("PH02", "nhận đủ byte JPEG", card.receivedBytes(), image.length);
+        record("PH03", "nhận đủ chunk JPEG", card.chunksAccepted(), 32);
+        record("PH04", "ảnh JPEG trên thẻ khớp dữ liệu gửi",
                 firstMismatch(image, card.photo()) == null, true);
 
         CardGateway lengthGateway = readyGateway(issuedChannel(command -> card.apply(command)));
@@ -2957,8 +3013,8 @@ public final class CardGatewayVerify {
         PhotoCard fresh = new PhotoCard();
         CardGateway offline = readyGateway(issuedChannel(command -> fresh.apply(command)));
         CardOperationResult badPin = offline.uploadPhoto(image, "12ab5678".toCharArray());
-        record("PH06", "admin PIN không phải ASCII số trả 6A80",
-                !badPin.ok() && badPin.text().contains("6A80"), true);
+        record("PH06", "PIN không hợp lệ không mở phiên ghi",
+                !badPin.ok() && fresh.chunksAccepted() == 0, true);
         record("PH07", "admin PIN sai định dạng không tiêu lượt thử", fresh.adminTries(), 5);
 
         PhotoCard ready = new PhotoCard();
@@ -2968,10 +3024,9 @@ public final class CardGatewayVerify {
             }
             return ready.apply(command);
         }));
-        readyCard.uploadPhoto(image, ADMIN_PIN_TEXT.toCharArray());
-        CardOperationResult second = readyCard.uploadPhoto(image, ADMIN_PIN_TEXT.toCharArray());
-        record("PH08", "uploadPhoto lần hai khi photoReady=true trả 6985",
-                !second.ok() && second.text().contains("6985"), true);
+        seedPhoto(ready, image);
+        record("PH08", "applet từ chối BEGIN lại khi photoReady=true bằng 6985",
+                readyCard.transmitPhotoBegin(jpegPhotoBegin()).getSW() == Sw.CONDITIONS_NOT_SATISFIED, true);
 
         PhotoCard notReadyCard = new PhotoCard();
         CardGateway notReadyGateway = readyGateway(issuedChannel(command -> {
@@ -2981,8 +3036,8 @@ public final class CardGatewayVerify {
             return notReadyCard.apply(command);
         }));
         CardOperationResult notReady = notReadyGateway.readPhoto("654321".toCharArray());
-        record("PH09", "readPhoto khi photoReady=false trả 6985",
-                !notReady.ok() && notReady.text().contains("6985"), true);
+        record("PH09", "PHOTO_INFO báo ảnh vắng mặt trước VERIFY",
+                !notReady.ok() && notReadyGateway.photoAbsent(), true);
 
         PhotoCard refusedCard = new PhotoCard();
         CardGateway refusedGateway = readyGateway(issuedChannel(command -> {
@@ -2991,6 +3046,7 @@ public final class CardGatewayVerify {
             }
             return refusedCard.apply(command);
         }));
+        seedPhoto(refusedCard, image);
         CardOperationResult refused = refusedGateway.readPhoto("654321".toCharArray());
         record("PH10", "VERIFY thất bại thì không gửi chunk đọc nào",
                 !refused.ok() && refusedCard.readAttempts() == 0, true);
@@ -3002,7 +3058,7 @@ public final class CardGatewayVerify {
             }
             return readCard.apply(command);
         }));
-        reader.uploadPhoto(image, ADMIN_PIN_TEXT.toCharArray());
+        seedPhoto(readCard, image);
 
         CardOperationResult readBack = reader.readPhoto("654321".toCharArray());
         record("PH11", "readPhoto đọc lại đủ 4096 byte", readBack.ok(), true);
@@ -3016,12 +3072,12 @@ public final class CardGatewayVerify {
         CardGateway formatGateway = readyGateway(issuedChannel(command -> formatCard.apply(command)));
         byte[] badFormat = new byte[PHOTO_BEGIN_LENGTH];
         System.arraycopy(ADMIN_PIN_TEXT.getBytes(), 0, badFormat, 0, 8);
-        badFormat[8] = 0x02;
+        badFormat[8] = 0x01;
         badFormat[9] = 64;
         badFormat[10] = 64;
         badFormat[11] = (byte) (PHOTO_LENGTH >> 8);
         badFormat[12] = (byte) PHOTO_LENGTH;
-        record("PH14", "BEGIN với format=02 trả 6A80 và không mở phiên",
+        record("PH14", "BEGIN với định dạng không hỗ trợ trả 6A80 và không mở phiên",
                 formatGateway.transmitPhotoBegin(badFormat).getSW() == Sw.WRONG_DATA
                         && formatGateway.transmitPhotoWriteChunk(0, new byte[4]).getSW()
                                 == Sw.CONDITIONS_NOT_SATISFIED, true);
@@ -3030,9 +3086,9 @@ public final class CardGatewayVerify {
         CardGateway skewGateway = readyGateway(issuedChannel(command -> skewCard.apply(command)));
         byte[] openData = new byte[PHOTO_BEGIN_LENGTH];
         System.arraycopy(ADMIN_PIN_TEXT.getBytes(), 0, openData, 0, 8);
-        openData[8] = 0x01;
-        openData[9] = 64;
-        openData[10] = 64;
+        openData[8] = 0x02;
+        openData[9] = (byte) 180;
+        openData[10] = (byte) 240;
         openData[11] = (byte) (PHOTO_LENGTH >> 8);
         openData[12] = (byte) PHOTO_LENGTH;
         skewGateway.transmitPhotoBegin(openData);
@@ -3049,9 +3105,9 @@ public final class CardGatewayVerify {
         CardGateway earlyGateway = readyGateway(issuedChannel(command -> earlyCard.apply(command)));
         byte[] goodBegin = new byte[PHOTO_BEGIN_LENGTH];
         System.arraycopy(ADMIN_PIN_TEXT.getBytes(), 0, goodBegin, 0, 8);
-        goodBegin[8] = 0x01;
-        goodBegin[9] = 64;
-        goodBegin[10] = 64;
+        goodBegin[8] = 0x02;
+        goodBegin[9] = (byte) 180;
+        goodBegin[10] = (byte) 240;
         goodBegin[11] = (byte) (PHOTO_LENGTH >> 8);
         goodBegin[12] = (byte) PHOTO_LENGTH;
         earlyGateway.transmitPhotoBegin(goodBegin);
@@ -3070,7 +3126,7 @@ public final class CardGatewayVerify {
             }
             return interleavedCard.apply(command);
         }));
-        interleaved.uploadPhoto(image, ADMIN_PIN_TEXT.toCharArray());
+        seedPhoto(interleavedCard, image);
         interleaved.readPhoto("654321".toCharArray());
         interleaved.identify();
         record("PH17", "lệnh xen giữa chuỗi đọc (SELECT/GET_STATUS) hủy quyền đọc ảnh",
@@ -3120,7 +3176,12 @@ public final class CardGatewayVerify {
         CardGateway failing = readyGateway(failingChannel);
         boolean threw = false;
         try {
-            failing.uploadPhoto(image, ADMIN_PIN_TEXT.toCharArray());
+            failing.transmitPhotoBegin(jpegPhotoBegin());
+            for (int offset = 0; offset < image.length; offset += PHOTO_CHUNK) {
+                failing.transmitPhotoWriteChunk(offset,
+                        java.util.Arrays.copyOfRange(image, offset, offset + PHOTO_CHUNK));
+            }
+            failing.transmitPhotoFinish();
         } catch (CardException expected) {
             threw = true;
         }
@@ -3142,9 +3203,9 @@ public final class CardGatewayVerify {
         for (int index = 0; index < 8; index++) {
             beginData[index] = (byte) admin[index];
         }
-        beginData[8] = 0x01;
-        beginData[9] = 64;
-        beginData[10] = 64;
+        beginData[8] = 0x02;
+        beginData[9] = (byte) 180;
+        beginData[10] = (byte) 240;
         beginData[11] = (byte) (PHOTO_LENGTH >> 8);
         beginData[12] = (byte) PHOTO_LENGTH;
 
@@ -3203,7 +3264,7 @@ public final class CardGatewayVerify {
 
         CardOperationResult noPhoto = gateway.readPhoto(student);
         record("PH32", "thẻ thật: ảnh dở dang không đọc được (6985)",
-                !noPhoto.ok() && noPhoto.text().contains("6985"), true);
+                !noPhoto.ok() && gateway.photoAbsent(), true);
 
         CardOperationResult upload = gateway.uploadPhoto(image, admin);
         record("PH20", "thẻ thật: upload 4096 byte qua 32 chunk + FINISH trả 9000", upload.ok(), true);
@@ -3241,9 +3302,9 @@ public final class CardGatewayVerify {
         for (int index = 0; index < 8; index++) {
             beginData[index] = (byte) admin[index];
         }
-        beginData[8] = 0x01;
-        beginData[9] = 64;
-        beginData[10] = 64;
+        beginData[8] = 0x02;
+        beginData[9] = (byte) 180;
+        beginData[10] = (byte) 240;
         beginData[11] = (byte) (PHOTO_LENGTH >> 8);
         beginData[12] = (byte) PHOTO_LENGTH;
 
@@ -3267,7 +3328,7 @@ public final class CardGatewayVerify {
                 gateway.transmitPhotoFinish().getSW() == Sw.CONDITIONS_NOT_SATISFIED, true);
         CardOperationResult deselectedRead = gateway.readPhoto(student);
         record("PH63", "deselect: anh dở dang van khong doc duoc (6985)",
-                !deselectedRead.ok() && deselectedRead.text().contains("6985"), true);
+                !deselectedRead.ok() && gateway.photoAbsent(), true);
 
         record("PH64", "reset: BEGIN lai sau buoc doc tra 9000",
                 gateway.transmitPhotoBegin(beginData).getSW() == Sw.OK, true);
@@ -3287,7 +3348,7 @@ public final class CardGatewayVerify {
                 gateway.transmitPhotoFinish().getSW() == Sw.CONDITIONS_NOT_SATISFIED, true);
         CardOperationResult resetRead = gateway.readPhoto(student);
         record("PH70", "reset: anh dở dang van khong doc duoc (6985)",
-                !resetRead.ok() && resetRead.text().contains("6985"), true);
+                !resetRead.ok() && gateway.photoAbsent(), true);
 
         java.util.Arrays.fill(beginData, (byte) 0);
         runTwoClientCase(gateway, image, admin);
@@ -3359,9 +3420,9 @@ public final class CardGatewayVerify {
             for (int index = 0; index < 8; index++) {
                 beginData[index] = (byte) admin[index];
             }
-            beginData[8] = 0x01;
-            beginData[9] = 64;
-            beginData[10] = 64;
+            beginData[8] = 0x02;
+            beginData[9] = (byte) 180;
+            beginData[10] = (byte) 240;
             beginData[11] = (byte) (PHOTO_LENGTH >> 8);
             beginData[12] = (byte) PHOTO_LENGTH;
             byte[] firstChunk = new byte[PHOTO_CHUNK];
@@ -3566,7 +3627,7 @@ public final class CardGatewayVerify {
         byte[] data = new byte[11 + aid.length + 1 + cardId.length];
         byte[] magic = { 'L', 'A', 'B', 'A', 'C', 'C', 'E', 'S', 'S' };
         System.arraycopy(magic, 0, data, 0, magic.length);
-        data[9] = 0x01;
+        data[9] = (byte) vn.labaccess.desktop.card.CardProtocol.VERSION;
         data[10] = (byte) aid.length;
         System.arraycopy(aid, 0, data, 11, aid.length);
         data[11 + aid.length] = (byte) lifecycle;

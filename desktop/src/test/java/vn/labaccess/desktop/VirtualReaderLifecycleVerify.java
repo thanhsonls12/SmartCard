@@ -53,7 +53,7 @@ public final class VirtualReaderLifecycleVerify {
             byte[] cardId = new byte[8];
             new SecureRandom().nextBytes(cardId);
             String id = HexFormat.of().withUpperCase().formatHex(cardId);
-            require(staffGateway.personalize(admin, id, "SVTEST01", student, "Test Student").ok(), "provisioned PIN personalizes card");
+            require(staffGateway.personalize(admin, id, "SVTEST01", student, "Test Student", "CNTT1").ok(), "provisioned PIN personalizes card");
             require(staffGateway.disconnect().ok(), "issued card disconnects");
             require(install(root, directory, admin, "existing") != 0, "installer refuses existing issued applet");
             staff.eject();

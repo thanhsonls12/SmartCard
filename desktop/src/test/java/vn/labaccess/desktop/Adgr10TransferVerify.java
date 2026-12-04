@@ -72,7 +72,7 @@ public final class Adgr10TransferVerify {
             staff = open("staff", host, port, apdus);
             CardOperationResult identified = staff.identify();
             require(identified.ok(), "nhan dien truoc phat hanh: " + identified.text());
-            require(staff.personalize(admin.clone(), cardId, studentId, student.clone(), "Tran Thi B").ok(),
+            require(staff.personalize(admin.clone(), cardId, studentId, student.clone(), "Tran Thi B", "CNTT1").ok(),
                     "personalize");
             require(staff.identify().ok(), "nhan dien sau phat hanh");
             enroll(staff, backend, cardId, studentId);

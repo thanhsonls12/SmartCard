@@ -3,7 +3,6 @@ package vn.labaccess.desktop.ui.shared;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
-import javafx.scene.image.WritableImage;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -13,7 +12,6 @@ import vn.labaccess.desktop.ui.foundation.UiScale;
 import vn.labaccess.desktop.ui.foundation.UiSection;
 
 import vn.labaccess.desktop.card.CardStatus;
-import vn.labaccess.desktop.card.PhotoImage;
 import vn.labaccess.desktop.card.Profile;
 
 public final class CardIdentityPanel {
@@ -27,6 +25,7 @@ public final class CardIdentityPanel {
     private final ImageView portrait = new ImageView();
     private final VBox node;
     private byte[] displayedPhoto;
+    private byte displayedFormat;
 
     public CardIdentityPanel() {
         name.setId("operator-student-name");
@@ -49,6 +48,14 @@ public final class CardIdentityPanel {
     }
 
     public void show(CardStatus card, Profile profile, byte[] photo, boolean photoAbsent) {
+        showPhotoData(card, profile, photo == null || card == null ? null
+                : new vn.labaccess.desktop.card.PhotoData(photo,
+                        vn.labaccess.desktop.card.PhotoImage.FORMAT_JPEG), photoAbsent);
+    }
+
+    public void showPhotoData(CardStatus card, Profile profile, vn.labaccess.desktop.card.PhotoData data,
+            boolean photoAbsent) {
+        byte[] photo = data == null ? null : data.bytes();
         boolean identified = card != null && profile != null;
         name.setText(identified ? profile.displayName() : "Chưa đọc thông tin sinh viên");
         studentId.setText(identified ? "Mã sinh viên: " + profile.studentId() : "");
@@ -60,23 +67,11 @@ public final class CardIdentityPanel {
                 : "Nhập PIN và bấm Đọc thẻ để xem hồ sơ, ảnh và số lượt.");
         emptyPhoto.setText(identified && photoAbsent ? "Thẻ chưa có ảnh" : "Chưa đọc ảnh");
         byte[] currentPhoto = identified ? photo : null;
-        if (!java.util.Arrays.equals(displayedPhoto, currentPhoto)) {
+        byte format = data == null ? 0 : data.format();
+        if (displayedFormat != format || !java.util.Arrays.equals(displayedPhoto, currentPhoto)) {
             displayedPhoto = currentPhoto == null ? null : currentPhoto.clone();
-            portrait.setImage(toImage(currentPhoto));
+            displayedFormat = format;
+            portrait.setImage(identified ? PhotoRenderer.render(data) : null);
         }
-    }
-
-    private static WritableImage toImage(byte[] photo) {
-        if (photo == null || photo.length != PhotoImage.LENGTH) {
-            return null;
-        }
-        WritableImage image = new WritableImage(PhotoImage.WIDTH, PhotoImage.HEIGHT);
-        for (int row = 0; row < PhotoImage.HEIGHT; row++) {
-            for (int column = 0; column < PhotoImage.WIDTH; column++) {
-                int gray = photo[row * PhotoImage.WIDTH + column] & 0xFF;
-                image.getPixelWriter().setArgb(column, row, 0xFF000000 | gray << 16 | gray << 8 | gray);
-            }
-        }
-        return image;
     }
 }

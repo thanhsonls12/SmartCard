@@ -24,7 +24,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import vn.labaccess.desktop.ui.foundation.Icons;
+import vn.labaccess.desktop.ui.crypto.CryptoInspectorController;
 import vn.labaccess.desktop.ui.foundation.UiColumns;
+import vn.labaccess.desktop.ui.foundation.UiBrand;
 import vn.labaccess.desktop.ui.foundation.UiScale;
 import vn.labaccess.desktop.ui.foundation.UiSection;
 
@@ -72,6 +74,7 @@ public final class StaffWorkspace {
     private static final int PROFILE_EDIT = 5;
     private static final int AUDIT = 6;
     private static final String CLOSING = "Đang đóng cửa sổ Staff.";
+    private final CryptoInspectorController cryptoInspector;
     private final CardSession session;
     private final CardTaskRunner tasks;
     private final CardOpRunner cardOps;
@@ -114,6 +117,7 @@ public final class StaffWorkspace {
         this.tasks = tasks;
         this.cardOps = cardOps;
         CardGateway gateway = session.gateway();
+        cryptoInspector = new CryptoInspectorController(gateway, cardOps);
         history = new HistoryPanel(session.backend(), backendOps::run,
                 () -> gateway.isReady() && gateway.status() != null ? gateway.status().cardId() : "", this::log);
         audit = new StaffAuditPanel(session.backend(), backendOps);
@@ -196,8 +200,7 @@ public final class StaffWorkspace {
     }
 
     private VBox header() {
-        Label brand = new Label("LabAccess · Nhân viên");
-        brand.getStyleClass().add("la-brand");
+        Label brand = UiBrand.label("LabAccess · Nhân viên");
         connectionDot.getStyleClass().add("la-state-dot");
         stateOriginDot.getStyleClass().add("la-state-dot");
         HBox connectionLine = new HBox(UiScale.SPACE_1, connectionDot, connection);
@@ -269,6 +272,7 @@ public final class StaffWorkspace {
         systemValue.setMinWidth(0);
         GridPane.setHgrow(systemValue, Priority.ALWAYS);
         details.addRow(values.length, UiLabels.caption("Hệ thống"), systemValue);
+        details.add(cryptoInspector.launchButton(), 0, values.length + 1, 2, 1);
         details.setManaged(false);
         details.setVisible(false);
         technical.selectedProperty().addListener((observable, was, now) -> {
@@ -455,6 +459,7 @@ public final class StaffWorkspace {
         PendingJournal.Loaded loaded = session.pendingJournal();
         session.blockUnusableJournal(loaded);
         boolean busy = tasks.isBusy();
+        cryptoInspector.synchronize(busy);
         boolean ready = gateway.isReady();
         CardStatus status = ready ? gateway.status() : null;
         boolean issued = status != null && status.lifecycle() == CardLifecycle.ISSUED;
@@ -543,6 +548,7 @@ public final class StaffWorkspace {
 
     public void closeRequested() {
         active = false;
+        cryptoInspector.close();
         audit.close();
         clearInputs();
         lockForClosing();

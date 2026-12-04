@@ -448,7 +448,7 @@ public final class KioskBoundaryVerify {
                 CardStatus authenticated = session.gateway().status();
                 KioskOperations.Outcome outcome = new KioskOperations.Outcome(KioskOperations.Action.INFO,
                         CardOperationResult.ok("fixture information"), Sw.OK, authenticated,
-                        new Profile(1, "KIOSK001", "Fixture Student", 15), null, true);
+                        new Profile(2, "KIOSK001", "Fixture Student", 15, "CNTT1", ""), null, true);
                 fx(() -> {
                     KioskWorkspace value = workspace.get();
                     value.studentCompleted(new CardTaskRunner.Outcome<>(outcome, null));

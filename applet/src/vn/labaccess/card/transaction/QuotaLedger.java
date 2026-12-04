@@ -1,6 +1,8 @@
-package vn.labaccess.card;
+package vn.labaccess.card.transaction;
 
-final class QuotaLedger {
+import vn.labaccess.card.protocol.Protocol;
+
+public final class QuotaLedger {
 
     private static final byte COUNTER_MAX_BYTE = (byte) 0xFF;
 
@@ -10,7 +12,7 @@ final class QuotaLedger {
     private byte counter2;
     private byte counter3;
 
-    void reset() {
+    public void reset() {
         balance = (short) 0;
         counter0 = (byte) 0;
         counter1 = (byte) 0;
@@ -18,11 +20,11 @@ final class QuotaLedger {
         counter3 = (byte) 0;
     }
 
-    short balance() {
+    public short balance() {
         return balance;
     }
 
-    void writeCounter(byte[] target, short offset) {
+    public void writeCounter(byte[] target, short offset) {
         short position = offset;
         target[position] = counter0;
         position += 1;

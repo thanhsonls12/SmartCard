@@ -34,7 +34,7 @@ public final class InstallApplet {
             'L', 'A', 'B', 'A', 'C', 'C', 'E', 'S', 'S'
     };
 
-    private static final int PROTOCOL_VERSION = 0x01;
+    private static final int PROTOCOL_VERSION = 0x02;
     private static final int CARD_ID_LENGTH = 8;
     private static final int ADMIN_PIN_LENGTH = 8;
     private static final byte PROVISIONING_FORMAT = 0x01;
@@ -143,10 +143,10 @@ public final class InstallApplet {
     private static int runSteps(String mode, String capPath, String propsPath,
             CardChannel channel, byte[] adminPin) throws Exception {
         log("[1] Kiem tinh trang instance");
-        boolean instanceAlive = probeInstance(channel);
+        boolean instanceAlive = instanceExists(channel);
         log("    ket qua: " + (instanceAlive
-                ? "co instance phan hoi dung schema LabAccess"
-                : "khong co instance LabAccess phan hoi dung schema"));
+                ? "instance da ton tai (khong phu thuoc phien ban/schema)"
+                : "khong co instance theo AID"));
         log("");
 
         if (instanceAlive && !mode.equals("replace")) {
@@ -383,6 +383,7 @@ public final class InstallApplet {
             try (FileInputStream in = new FileInputStream(propsPath)) {
                 props.load(in);
             }
+            props.setProperty(com.oracle.javacard.ams.config.GPProperty.KEY_VERSION.toString(), "10");
             ams.setProperties(props);
         }
         return ams;
@@ -401,6 +402,19 @@ public final class InstallApplet {
                     + " (chi tiet bo qua de tranh ghi du lieu nhay cam)");
             return false;
         }
+    }
+
+    private static boolean instanceExists(CardChannel channel) throws Exception {
+        ResponseAPDU select = channel.transmit(
+                new CommandAPDU(0x00, 0xA4, 0x04, 0x00, hex(instHex), 256));
+        log(String.format("    SELECT %s -> SW=%04X", instHex, select.getSW()));
+        if (select.getSW() == 0x6A82) {
+            return false;
+        }
+        if (select.getSW() != SW_OK) {
+            throw new IllegalStateException("Khong the xac minh instance; khong tu ghi de");
+        }
+        return true;
     }
 
     private static boolean probeInstance(CardChannel channel) throws Exception {

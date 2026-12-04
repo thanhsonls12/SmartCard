@@ -1,4 +1,12 @@
-package vn.labaccess.card;
+package vn.labaccess.card.state;
+
+import vn.labaccess.card.pin.AdminPinVerifier;
+import vn.labaccess.card.pin.PinFormat;
+import vn.labaccess.card.pin.PinStore;
+import vn.labaccess.card.protocol.ApduChecks;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
+import vn.labaccess.card.transaction.Receipt;
 
 import javacard.framework.AID;
 import javacard.framework.APDU;
@@ -8,17 +16,17 @@ import javacard.framework.ISOException;
 import javacard.framework.JCSystem;
 import javacard.framework.Util;
 
-final class AdminReadHandler {
+public final class AdminReadHandler {
 
     private final CardState state;
     private final PinStore pins;
 
-    AdminReadHandler(CardState state, PinStore pins) {
+    public AdminReadHandler(CardState state, PinStore pins) {
         this.state = state;
         this.pins = pins;
     }
 
-    boolean handleGetAdminStatus(APDU apdu, byte[] buffer) {
+    public boolean handleGetAdminStatus(APDU apdu, byte[] buffer) {
         try {
             byte aidLength = adminAidLength();
             short responseLength = StatusResponse.length(aidLength, true);
@@ -44,7 +52,7 @@ final class AdminReadHandler {
         return false;
     }
 
-    boolean handleGetAdminLastReceipt(APDU apdu, byte[] buffer) {
+    public boolean handleGetAdminLastReceipt(APDU apdu, byte[] buffer) {
         try {
             authenticate(apdu, buffer, Protocol.RECEIPT_RESPONSE_MAX_LENGTH);
             Receipt receipt = state.receipt();

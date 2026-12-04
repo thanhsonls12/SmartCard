@@ -728,7 +728,7 @@ public final class Adgr13StaffVerify {
     private static byte[] statusBytes(String visitHex) {
         byte[] visit = HexFormat.of().parseHex(visitHex);
         return ByteBuffer.allocate(43 + AID.length).put("LABACCESS".getBytes(StandardCharsets.US_ASCII))
-                .put((byte) 1).put((byte) AID.length).put(AID).put((byte) 1)
+                .put((byte) 2).put((byte) AID.length).put(AID).put((byte) 1)
                 .put(HexFormat.of().parseHex(CARD_ID)).putShort((short) GRANT_BALANCE).putInt(GRANT_COUNTER)
                 .put((byte) 1).put(visit).array();
     }

@@ -42,6 +42,7 @@ import vn.labaccess.desktop.ui.shared.CardOpRunner;
 import vn.labaccess.desktop.ui.shared.FxPinSource;
 import vn.labaccess.desktop.ui.shared.JournalRecoveryView;
 import vn.labaccess.desktop.ui.shared.SupersededDialog;
+import vn.labaccess.desktop.ui.shared.UiDialogs;
 import vn.labaccess.desktop.ui.shared.UiLabels;
 import vn.labaccess.desktop.ui.shared.UiRows;
 
@@ -420,7 +421,7 @@ public final class ReceiptPanel implements ReceiptReconciliationFlow.View {
         ButtonType confirm = new ButtonType("Ghi sổ", ButtonBar.ButtonData.OK_DONE);
         ButtonType cancel = new ButtonType("Hủy", ButtonBar.ButtonData.CANCEL_CLOSE);
         dialog.getDialogPane().getButtonTypes().setAll(cancel, confirm);
-        UiLabels.attachDialog(dialog, node);
+        UiDialogs.attach(dialog, node);
         try {
             if (dialog.showAndWait().filter(confirm::equals).isEmpty()) {
                 log.accept("[INFO] Đối soát tay: nhân viên hủy, không ghi sổ");
@@ -452,13 +453,12 @@ public final class ReceiptPanel implements ReceiptReconciliationFlow.View {
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
         confirmation.setTitle("Xác nhận đối soát");
         confirmation.setHeaderText("Đọc biên nhận để xử lý nhật ký chờ gửi?");
-        confirmation.setContentText(String.format(
-                "Mã thẻ: %s%nSố giao dịch: %d%nThao tác: %s%n"
-                        + "Hệ thống dùng PIN %s để đọc bằng chứng đối soát."
-                        + " Không thực hiện lại giao dịch.",
-                entry.cardId(), entry.expectedCounter(), Receipt.operationText(entry.operation()),
-                entry.operation() == Receipt.OPERATION_GRANT ? "quản trị" : "sinh viên"));
-        return UiLabels.confirm(confirmation, node, "Đối soát giao dịch");
+        confirmation.getDialogPane().setContent(UiDialogs.details(
+                "Hệ thống dùng PIN " + (entry.operation() == Receipt.OPERATION_GRANT ? "quản trị" : "sinh viên")
+                        + " để đọc bằng chứng đối soát. Không thực hiện lại giao dịch.",
+                "Mã thẻ", entry.cardId(), "Số giao dịch", Long.toString(entry.expectedCounter()),
+                "Thao tác", Receipt.operationText(entry.operation())));
+        return UiDialogs.confirm(confirmation, node, "Đối soát giao dịch");
     }
 
     private static boolean press(Button button) {

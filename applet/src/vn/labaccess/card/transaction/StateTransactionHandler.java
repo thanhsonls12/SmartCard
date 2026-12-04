@@ -1,4 +1,12 @@
-package vn.labaccess.card;
+package vn.labaccess.card.transaction;
+
+import vn.labaccess.card.pin.AdminPinVerifier;
+import vn.labaccess.card.pin.PinFormat;
+import vn.labaccess.card.pin.PinStore;
+import vn.labaccess.card.protocol.ApduChecks;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
+import vn.labaccess.card.state.CardState;
 
 import javacard.framework.APDU;
 import javacard.framework.APDUException;
@@ -7,11 +15,11 @@ import javacard.framework.ISOException;
 import javacard.framework.JCSystem;
 import javacard.framework.Util;
 
-final class StateTransactionHandler {
+public final class StateTransactionHandler {
     private StateTransactionHandler() {
     }
 
-    static void handleGrantQuota(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
+    public static void handleGrantQuota(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
         boolean responseSent = false;
         try {
             ApduChecks.requireZeroP1P2(buffer);
@@ -93,7 +101,7 @@ final class StateTransactionHandler {
         }
     }
 
-    static void handleStartVisit(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
+    public static void handleStartVisit(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
         boolean responseSent = false;
         try {
             ApduChecks.requireZeroP1P2(buffer);
@@ -150,7 +158,7 @@ final class StateTransactionHandler {
         }
     }
 
-    static void handleEndVisit(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
+    public static void handleEndVisit(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
         boolean responseSent = false;
         try {
             ApduChecks.requireZeroP1P2(buffer);
@@ -202,7 +210,7 @@ final class StateTransactionHandler {
         }
     }
 
-    static void handleGetLastReceipt(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
+    public static void handleGetLastReceipt(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
         try {
             ApduChecks.requireZeroP1P2(buffer);
             short ne = apdu.setOutgoing();

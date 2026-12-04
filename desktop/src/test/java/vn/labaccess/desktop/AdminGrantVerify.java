@@ -1052,7 +1052,7 @@ public final class AdminGrantVerify {
 
         private byte[] status(String cardId) {
             return ByteBuffer.allocate(50).put("LABACCESS".getBytes(StandardCharsets.US_ASCII))
-                    .put((byte) 1).put((byte) 7).put(AID).put((byte) 1).put(HexFormat.of().parseHex(cardId))
+                    .put((byte) 2).put((byte) 7).put(AID).put((byte) 1).put(HexFormat.of().parseHex(cardId))
                     .putShort((short) balance).putInt((int) counter).put((byte) (activeVisit == null ? 0 : 1))
                     .put(activeVisit == null ? new byte[16] : HexFormat.of().parseHex(activeVisit)).array();
         }

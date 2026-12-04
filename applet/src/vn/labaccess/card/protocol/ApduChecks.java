@@ -1,34 +1,34 @@
-package vn.labaccess.card;
+package vn.labaccess.card.protocol;
 
 import javacard.framework.APDU;
 import javacard.framework.ISO7816;
 import javacard.framework.ISOException;
 import javacard.framework.Util;
 
-final class ApduChecks {
+public final class ApduChecks {
 
     private ApduChecks() {
     }
 
-    static void requireZeroP1P2(byte[] buffer) {
+    public static void requireZeroP1P2(byte[] buffer) {
         if (buffer[ISO7816.OFFSET_P1] != Protocol.P1P2_ZERO
                 || buffer[ISO7816.OFFSET_P2] != Protocol.P1P2_ZERO) {
             ISOException.throwIt(Sw.WRONG_P1P2);
         }
     }
 
-    static void requireCase3(APDU apdu) {
+    public static void requireCase3(APDU apdu) {
         if (apdu.setOutgoing() != (short) 0) {
             ISOException.throwIt(Sw.WRONG_LENGTH);
         }
     }
 
-    static void clearApduCommandData(byte[] buffer) {
+    public static void clearApduCommandData(byte[] buffer) {
         short length = (short) (buffer.length - ISO7816.OFFSET_CDATA);
         Util.arrayFillNonAtomic(buffer, ISO7816.OFFSET_CDATA, length, (byte) 0);
     }
 
-    static short receiveCommandData(APDU apdu, byte[] buffer, byte[] target,
+    public static short receiveCommandData(APDU apdu, byte[] buffer, byte[] target,
             short maximumLength) {
         short received = apdu.setIncomingAndReceive();
         short lc = apdu.getIncomingLength();

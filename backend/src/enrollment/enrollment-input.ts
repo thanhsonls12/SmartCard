@@ -9,7 +9,7 @@ const STUDENT_ID_INVALID_CHARACTERS = /[^A-Za-z0-9]/;
 export const SIGNATURE_MIN_BYTES = 8;
 export const SIGNATURE_MAX_BYTES = 72;
 const CLASS_CODE_MAX_LENGTH = 64;
-const PROFILE_CLASS_CODE_PATTERN = /^[A-Z0-9]{5,7}$/;
+const PROFILE_CLASS_CODE_PATTERN = /^[A-Z0-9]{4,7}$/;
 const DISPLAY_NAME_MIN_BYTES = 1;
 const DISPLAY_NAME_MAX_BYTES = 96;
 const CONTROL_CHARACTER_MAX_CODE_POINT = 0x1f;
@@ -86,7 +86,7 @@ export function parseProfileClassCode(value: unknown): string {
   }
   const classCode = value.trim().toUpperCase();
   if (!PROFILE_CLASS_CODE_PATTERN.test(classCode)) {
-    throw new BadRequestException('classCode must be 5..7 characters A-Z0-9 after trimming');
+    throw new BadRequestException('classCode must be 4..7 characters A-Z0-9 after trimming');
   }
   return classCode;
 }

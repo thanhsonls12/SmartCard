@@ -38,7 +38,7 @@ public final class SupersededDialog {
         dialog.getDialogPane().lookupButton(confirm).disableProperty().bind(Bindings.createBooleanBinding(
                 () -> !pin.getText().matches("[0-9]{" + PersonalizeRequest.ADMIN_PIN_LENGTH + "}"),
                 pin.textProperty()));
-        UiLabels.attachDialog(dialog, owner);
+        UiDialogs.attach(dialog, owner);
         try {
             return dialog.showAndWait().filter(confirm::equals).isPresent() ? pin.getText().toCharArray() : null;
         } finally {

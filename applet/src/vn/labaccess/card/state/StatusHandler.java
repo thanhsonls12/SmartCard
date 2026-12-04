@@ -1,4 +1,8 @@
-package vn.labaccess.card;
+package vn.labaccess.card.state;
+
+import vn.labaccess.card.pin.PinStore;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.AID;
 import javacard.framework.APDU;
@@ -6,11 +10,11 @@ import javacard.framework.ISO7816;
 import javacard.framework.ISOException;
 import javacard.framework.JCSystem;
 
-final class StatusHandler {
+public final class StatusHandler {
     private StatusHandler() {
     }
 
-    static void handleGetStatus(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
+    public static void handleGetStatus(APDU apdu, byte[] buffer, CardState state, PinStore pins) {
         requireGetStatusP1P2(buffer);
         sendStatus(apdu, buffer, state, pins);
     }

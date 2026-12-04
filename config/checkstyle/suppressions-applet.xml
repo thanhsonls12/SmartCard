@@ -6,4 +6,7 @@
 <suppressions>
     <!-- Status Word constants belong in Sw.java. Do not exempt other regex checks. -->
     <suppress id="appletSwLiterals" files="[\\/]Sw\.java$"/>
+    <!-- Keep protocol/crypto constants grouped by wire format and dependency, not Java visibility. -->
+    <suppress checks="DeclarationOrder" files="[\\/]Protocol\.java$" lines="7-229"/>
+    <suppress checks="DeclarationOrder" files="[\\/]ProfileCrypto\.java$" lines="17-26"/>
 </suppressions>

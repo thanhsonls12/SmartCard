@@ -1,10 +1,19 @@
-package vn.labaccess.card;
+package vn.labaccess.card.state;
+
+import vn.labaccess.card.crypto.CardSigner;
+import vn.labaccess.card.crypto.ProfileCrypto;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
+import vn.labaccess.card.transaction.QuotaLedger;
+import vn.labaccess.card.transaction.Receipt;
+import vn.labaccess.card.transaction.ReceiptSigner;
+import vn.labaccess.card.transaction.VisitLedger;
 
 import javacard.framework.ISOException;
 import javacard.framework.JCSystem;
 import javacard.framework.Util;
 
-final class CardState {
+public final class CardState {
 
     private static final short PROFILE_CIPHERTEXT_MAX = (short) (Protocol.PROFILE_MAX_LENGTH
             + ProfileCrypto.RECORD_HEADER_LENGTH + ProfileCrypto.GCM_TAG_LENGTH);
@@ -28,28 +37,28 @@ final class CardState {
     private ReceiptSigner receiptSigner;
     private CardSigner cardSigner;
 
-    CardState() {
+    public CardState() {
         commandData = JCSystem.makeTransientByteArray(Protocol.COMMAND_DATA_MAX_LENGTH,
                 JCSystem.CLEAR_ON_DESELECT);
     }
 
-    byte[] commandData() {
+    public byte[] commandData() {
         return commandData;
     }
 
-    void clearCommandData() {
+    public void clearCommandData() {
         Util.arrayFillNonAtomic(commandData, (short) 0,
                 Protocol.COMMAND_DATA_MAX_LENGTH, (byte) 0);
     }
 
-    void ensureWorkingBuffers() {
+    public void ensureWorkingBuffers() {
         if (profilePlaintext == null) {
             profilePlaintext = JCSystem.makeTransientByteArray(PROFILE_PLAINTEXT_MAX,
                     JCSystem.CLEAR_ON_DESELECT);
         }
     }
 
-    void resetUnissued() {
+    public void resetUnissued() {
         lifecycle = Protocol.LIFECYCLE_UNPERSONALIZED;
         keysReady = false;
         profileCiphertextLength = 0;
@@ -66,7 +75,7 @@ final class CardState {
         clearWorkingBuffers();
     }
 
-    void clearWorkingBuffers() {
+    public void clearWorkingBuffers() {
         if (profilePlaintext != null) {
             Util.arrayFillNonAtomic(profilePlaintext, (short) 0, PROFILE_PLAINTEXT_MAX, (byte) 0);
             profilePlaintextLength = 0;
@@ -77,86 +86,86 @@ final class CardState {
         return lifecycle;
     }
 
-    boolean isIssued() {
+    public boolean isIssued() {
         return lifecycle == Protocol.LIFECYCLE_ISSUED;
     }
 
-    void markIssued() {
+    public void markIssued() {
         lifecycle = Protocol.LIFECYCLE_ISSUED;
     }
 
-    boolean keysReady() {
+    public boolean keysReady() {
         return keysReady;
     }
 
-    void setKeysReady() {
+    public void setKeysReady() {
         keysReady = true;
     }
 
-    byte[] cardId() {
+    public byte[] cardId() {
         return cardId;
     }
 
-    QuotaLedger quota() {
+    public QuotaLedger quota() {
         return quota;
     }
 
-    VisitLedger visits() {
+    public VisitLedger visits() {
         return visits;
     }
 
-    Receipt receipt() {
+    public Receipt receipt() {
         return receipt;
     }
 
-    ReceiptSigner receiptSigner() {
+    public ReceiptSigner receiptSigner() {
         return receiptSigner;
     }
 
-    void setReceiptSigner(ReceiptSigner signer) {
+    public void setReceiptSigner(ReceiptSigner signer) {
         receiptSigner = signer;
     }
 
-    CardSigner cardSigner() {
+    public CardSigner cardSigner() {
         return cardSigner;
     }
 
-    void setCardSigner(CardSigner signer) {
+    public void setCardSigner(CardSigner signer) {
         cardSigner = signer;
     }
 
-    void setCardId(byte[] source, short offset) {
+    public void setCardId(byte[] source, short offset) {
         Util.arrayCopyNonAtomic(source, offset, cardId, (short) 0, Protocol.CARD_ID_LENGTH);
     }
 
-    byte[] profileCiphertext() {
+    public byte[] profileCiphertext() {
         return profileCiphertext;
     }
 
-    short profileCiphertextLength() {
+    public short profileCiphertextLength() {
         return profileCiphertextLength;
     }
 
-    void setProfileCiphertext(byte[] source, short offset, short length) {
+    public void setProfileCiphertext(byte[] source, short offset, short length) {
         Util.arrayCopyNonAtomic(source, offset, profileCiphertext, (short) 0, length);
         profileCiphertextLength = length;
     }
 
-    void setProfileCiphertextAtomic(byte[] source, short offset, short length) {
+    public void setProfileCiphertextAtomic(byte[] source, short offset, short length) {
         Util.arrayCopy(source, offset, profileCiphertext, (short) 0, length);
         profileCiphertextLength = length;
     }
 
-    byte[] profileNonce() {
+    public byte[] profileNonce() {
         return profileNonce;
     }
 
-    void setProfileNonce(byte[] source, short offset) {
+    public void setProfileNonce(byte[] source, short offset) {
         Util.arrayCopyNonAtomic(source, offset, profileNonce, (short) 0,
                 ProfileCrypto.GCM_NONCE_LENGTH);
     }
 
-    void advanceProfileNonce() {
+    public void advanceProfileNonce() {
         for (short index = (short) (ProfileCrypto.GCM_NONCE_LENGTH - 1); index >= (short) 0;
                 index--) {
             byte next = (byte) (profileNonce[index] + (byte) 1);
@@ -168,15 +177,15 @@ final class CardState {
         ISOException.throwIt(Sw.INTERNAL_ERROR);
     }
 
-    byte[] profilePlaintext() {
+    public byte[] profilePlaintext() {
         return profilePlaintext;
     }
 
-    short profilePlaintextLength() {
+    public short profilePlaintextLength() {
         return profilePlaintextLength;
     }
 
-    void setProfilePlaintextLength(short length) {
+    public void setProfilePlaintextLength(short length) {
         profilePlaintextLength = length;
     }
 

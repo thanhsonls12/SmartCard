@@ -180,6 +180,17 @@ Remove-Item Env:\DATABASE_URL
 
 Desktop kiểm đối chiếu trên toàn bộ lịch sử trước khi hiển thị theo counter giảm dần và lọc ngày/loại giao dịch. Ngày lọc dùng múi giờ máy đang chạy; chi tiết giao dịch ghi rõ múi giờ. Desktop và Backend cần cùng bản hỗ trợ `recordedAt`; phản hồi thiếu/sai thời gian bị từ chối.
 
+## Swagger UI và Prisma Studio (local)
+
+Swagger UI chạy cùng Backend tại `http://localhost:3100/docs`; OpenAPI JSON có tại `http://localhost:3100/docs-json`. Giao diện ghi tài liệu theo module và cho phép `Try it out` trên Backend đang chạy. Backend chỉ bind `127.0.0.1`.
+
+- Chạy `cmd\\run-swagger.cmd` từ bất kỳ thư mục nào để mở Swagger. Script tái sử dụng Backend đang chạy nếu `/health/database` xác nhận PostgreSQL và database `labaccess`; nếu chưa chạy, script gọi quy trình build/khởi động Backend được quản lý của dự án, chờ Swagger sẵn sàng rồi mở trình duyệt.
+- Tài liệu bao gồm: Staff Authentication (`/staff/auth/*`); Staff Audit (`/staff/audit`); Admin Sessions (`/admin/sessions*`); Enrollment (`/enrollments/*`, `/enrollments/cards/*`); Profile Updates (`/profile-updates/*`); Receipts (`/receipts/*`); Cards & Transactions (`/cards/*`); Health Check (`/`, `/health/database`).
+- Nhấn **Authorize** để nhập opaque Staff session token do `POST /staff/auth/login` cấp. Dùng chính giá trị token trong cơ chế Bearer hiện tại; đây **không phải JWT**. Với endpoint quản trị thẻ, nhập riêng UUID phiên vào header `x-admin-session` theo hướng dẫn endpoint. Guards, TTL, phân quyền và kiểm tra chữ ký hoạt động như bình thường; logout thu hồi phiên hiện tại.
+- Mẫu khóa, chữ ký, nonce, định danh và dữ liệu hồ sơ trong tài liệu chỉ là ví dụ, không phải thông tin xác thực có thể dùng. API nhận chữ ký thực tế của thẻ; Try it out không bỏ qua bước ký hoặc xác thực.
+
+Prisma Studio dùng database từ `backend/.env` qua `prisma.config.ts`, lắng nghe loopback tại `http://localhost:5555` và chỉ dành cho phát triển/demo local. Lệnh `npm run db:studio` (từ `backend/`) mở CLI ở cổng 5555; lệnh nhanh `cmd\\run-prisma-studio.cmd` khởi động riêng PostgreSQL Compose nếu cần, chờ health check, xác nhận database `labaccess`, ngăn mở thêm Studio/cổng trùng và tự mở trình duyệt. PostgreSQL dùng volume đang có; script không reset, seed, migrate, xóa dữ liệu, hay khởi chạy/đóng StaffApp, KioskApp, Virtual Reader hoặc Java Card Simulator. Chỉ mở Studio trên máy tin cậy vì giao diện cho phép xem và sửa trực tiếp dữ liệu database. Đóng tiến trình Prisma Studio khi không demo; không forward các cổng `3100`, `5555` hoặc `15434` ra mạng.
+
 ## Phạm vi
 
 Backend chỉ phục vụ demo local có kiểm soát, không mở API ra Internet và không thêm JWT/RBAC, CRUD phòng hay dashboard (BE-11, BE-12). Đã có enrollment (BE-04–BE-06), ghi receipt (BE-07/BE-08) và `GET /cards/:cardId/transactions` (BE-09).

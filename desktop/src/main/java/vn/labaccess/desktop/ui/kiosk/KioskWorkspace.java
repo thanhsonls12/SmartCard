@@ -13,7 +13,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TitledPane;
 import javafx.scene.image.ImageView;
-import javafx.scene.image.WritableImage;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -26,7 +25,10 @@ import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import vn.labaccess.desktop.ui.foundation.Icons;
+import vn.labaccess.desktop.ui.crypto.CryptoInspectorController;
+import vn.labaccess.desktop.card.CryptoInspectionCommands;
 import vn.labaccess.desktop.ui.foundation.UiColumns;
+import vn.labaccess.desktop.ui.foundation.UiBrand;
 import vn.labaccess.desktop.ui.foundation.UiScale;
 import vn.labaccess.desktop.ui.foundation.UiSection;
 
@@ -35,7 +37,6 @@ import vn.labaccess.desktop.card.CardLifecycle;
 import vn.labaccess.desktop.card.CardOperationResult;
 import vn.labaccess.desktop.card.CardStatus;
 import vn.labaccess.desktop.card.PendingJournal;
-import vn.labaccess.desktop.card.PhotoImage;
 import vn.labaccess.desktop.card.Sw;
 
 import vn.labaccess.desktop.session.CardSession;
@@ -54,6 +55,7 @@ import vn.labaccess.desktop.ui.shared.UiRows;
 
 public final class KioskWorkspace {
 
+    private final CryptoInspectorController cryptoInspector;
     private final CardSession session;
     private final KioskOperations operations;
     private final CardTaskRunner tasks;
@@ -100,6 +102,7 @@ public final class KioskWorkspace {
         this.operations = operations;
         this.tasks = tasks;
         this.cardOps = cardOps;
+        cryptoInspector = new CryptoInspectorController(session.gateway(), cardOps);
         this.operatorConfirm = operatorConfirm;
         prompt = new KioskPinPrompt(submitted, () -> endSession(), this::log);
         history = new HistoryPanel(session.backend(), backend::run,
@@ -153,10 +156,10 @@ public final class KioskWorkspace {
 
     private VBox header() {
         Label brand = new Label("LabAccess");
-        brand.getStyleClass().add("la-brand");
+        brand.getStyleClass().addAll("la-brand", "la-brand-name");
         Label subtitle = UiLabels.caption("Kiosk sinh viên");
         VBox brandText = new VBox(UiScale.SPACE_1, brand, subtitle);
-        StackPane mark = new StackPane(actionIcon(Feather.CREDIT_CARD));
+        StackPane mark = new StackPane(UiBrand.mark(UiScale.CONTROL_HEIGHT));
         mark.getStyleClass().add("la-kiosk-brand-mark");
         HBox brandGroup = new HBox(UiScale.SPACE_3, mark, brandText);
         brandGroup.setAlignment(Pos.CENTER_LEFT);
@@ -165,7 +168,11 @@ public final class KioskWorkspace {
         controls.getStyleClass().add("la-kiosk-connection-actions");
         UiColumns top = new UiColumns(UiScale.PROFILE_COLUMNS_WIDTH / 2, 45, brandGroup, controls);
         cardId.getStyleClass().add("la-kiosk-card-id");
-        VBox header = new VBox(UiScale.SPACE_3, top, UiRows.wrapping(connection, cardId));
+        TitledPane technical = new TitledPane("Chi tiết kỹ thuật — demo/test",
+                cryptoInspector.launchButton());
+        technical.setExpanded(false);
+        UiLabels.show(technical, CryptoInspectionCommands.enabled());
+        VBox header = new VBox(UiScale.SPACE_3, top, UiRows.wrapping(connection, cardId), technical);
         header.getStyleClass().addAll("la-header", "la-kiosk-header");
         return header;
     }
@@ -306,6 +313,7 @@ public final class KioskWorkspace {
 
     private void prepareConnection() {
         revision++;
+        cryptoInspector.close();
         activeProof = null;
         prompt.clear();
         clearView();
@@ -374,6 +382,7 @@ public final class KioskWorkspace {
             return;
         }
         revision++;
+        cryptoInspector.close();
         activeProof = null;
         prompt.clear();
         clearView();
@@ -473,7 +482,7 @@ public final class KioskWorkspace {
                         ? "Chưa lưu trên thẻ" : value.profile().classCode()));
                 major.setText("Chuyên ngành: " + (value.profile().major() == null ? "Chưa lưu trên thẻ"
                         : value.profile().major().isEmpty() ? "Chưa xác định" : value.profile().major()));
-                showPhoto(value.photo());
+                showPhoto(value.photoData());
                 photoNote.setText(value.photoAbsent() ? "Thẻ chưa có ảnh."
                         : "Thông tin vừa đọc sau khi xác thực PIN.");
             }
@@ -559,24 +568,15 @@ public final class KioskWorkspace {
         refresh();
     }
 
-    private void showPhoto(byte[] bytes) {
-        if (bytes == null || bytes.length != PhotoImage.LENGTH) {
-            return;
-        }
-        WritableImage image = new WritableImage(PhotoImage.WIDTH, PhotoImage.HEIGHT);
-        for (int row = 0; row < PhotoImage.HEIGHT; row++) {
-            for (int column = 0; column < PhotoImage.WIDTH; column++) {
-                int gray = bytes[row * PhotoImage.WIDTH + column] & 0xFF;
-                image.getPixelWriter().setArgb(column, row, 0xFF000000 | gray << 16 | gray << 8 | gray);
-            }
-        }
-        photo.setImage(image);
+    private void showPhoto(vn.labaccess.desktop.card.PhotoData data) {
+        photo.setImage(vn.labaccess.desktop.ui.shared.PhotoRenderer.render(data));
     }
 
     public void refresh() {
         CardGateway gateway = session.gateway();
         boolean closing = tasks.isClosing();
         boolean busy = tasks.isBusy() || closing;
+        cryptoInspector.synchronize(busy);
         connection.setText(CardGate.connectionText(gateway, "Đã nhận diện thẻ"));
         UiLabels.applyChip(connection, CardGate.connectionTone(gateway));
         cardId.setText(gateway.isReady() && gateway.status() != null
@@ -627,6 +627,7 @@ public final class KioskWorkspace {
 
     public void closing() {
         revision++;
+        cryptoInspector.close();
         activeProof = null;
         prompt.clear();
         clearView();

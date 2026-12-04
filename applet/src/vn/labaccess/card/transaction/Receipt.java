@@ -1,10 +1,13 @@
-package vn.labaccess.card;
+package vn.labaccess.card.transaction;
+
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.ISOException;
 import javacard.framework.JCSystem;
 import javacard.framework.Util;
 
-final class Receipt {
+public final class Receipt {
 
     private static final byte UNASSIGNED_BYTE = (byte) 0x00;
 
@@ -19,7 +22,7 @@ final class Receipt {
     private short stagedSignatureLength;
     private boolean stored;
 
-    void reset() {
+    public void reset() {
         stored = false;
         signatureLength = (short) 0;
         stagedSignatureLength = (short) 0;
@@ -38,7 +41,7 @@ final class Receipt {
                 UNASSIGNED_BYTE);
     }
 
-    boolean isStored() {
+    public boolean isStored() {
         return stored;
     }
 
@@ -46,7 +49,7 @@ final class Receipt {
         return signatureLength;
     }
 
-    short responseLength() {
+    public short responseLength() {
         return (short) (Protocol.RECEIPT_PAYLOAD_LENGTH + Protocol.RECEIPT_LENGTH_FIELD_LENGTH
                 + signatureLength);
     }
@@ -83,7 +86,7 @@ final class Receipt {
         stored = true;
     }
 
-    void writeResponse(byte[] target, short offset) {
+    public void writeResponse(byte[] target, short offset) {
         Util.arrayCopyNonAtomic(payload, (short) 0, target, offset, Protocol.RECEIPT_PAYLOAD_LENGTH);
         target[(short) (offset + Protocol.RECEIPT_PAYLOAD_LENGTH)] = (byte) signatureLength;
         Util.arrayCopyNonAtomic(signature, (short) 0,

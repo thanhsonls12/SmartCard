@@ -571,7 +571,7 @@ public final class SupersededRecoveryVerify {
         private byte[] status(boolean authenticated) {
             byte[] aid = RecoveryCardFixture.AID;
             ByteBuffer bytes = ByteBuffer.allocate(authenticated ? 50 : 27);
-            bytes.put("LABACCESS".getBytes(StandardCharsets.US_ASCII)).put((byte) 1).put((byte) aid.length)
+            bytes.put("LABACCESS".getBytes(StandardCharsets.US_ASCII)).put((byte) 2).put((byte) aid.length)
                     .put(aid).put((byte) 1).put(HexFormat.of().parseHex(cardId));
             if (authenticated) {
                 bytes.putShort((short) balance).putInt(counter).put((byte) (activeVisit == null ? 0 : 1))

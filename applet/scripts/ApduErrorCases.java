@@ -521,7 +521,7 @@ final class ApduErrorCases {
         for (int p : new int[] { 0x100, 1 }) {
             personalizeRetry("P-" + p, payload, command(0x30, p, payload, 256), 0x6A86);
         }
-        // PERSONALIZE v2 accepts up to 204 bytes; 205 is outside both layouts.
+        // PERSONALIZE accepts up to 204 bytes.
         for (int length : new int[] { 0, 24, 25, 205 }) {
             personalizeRetry("LC-" + length, payload,
                     command(0x30, 0, Arrays.copyOf(payload, length), 256), 0x6700);
@@ -797,14 +797,14 @@ final class ApduErrorCases {
     }
 
     private void personalizeMaximumPayload() throws Exception {
-        caseId = "G3-PERSONALIZE-VALID-LC-131";
+        caseId = "G3-PERSONALIZE-VALID-LC-138";
         byte[] studentId = "SV20240001".getBytes(StandardCharsets.US_ASCII);
         byte[] displayName = "\u00C1".repeat(48).getBytes(StandardCharsets.UTF_8);
         byte[] payload = personalizePayload(studentId, displayName);
-        byte[] profile = join(new byte[] { 1, 10 }, join(studentId,
-                join(new byte[] { 96 }, displayName)));
+        byte[] profile = join(new byte[] { 2, 10 }, join(studentId,
+                join(new byte[] { 96 }, join(displayName, profileFields()))));
         try {
-            require(payload.length == 131, "maximum PERSONALIZE payload length");
+            require(payload.length == 138, "PERSONALIZE payload length with class");
             require(displayName.length == 96, "maximum displayName byte length");
             expect(command(0x30, 0, payload, 256), 0x9000);
             byte[] status = expect(command(0x10, 0, EMPTY, 256), 0x9000);
@@ -1474,7 +1474,11 @@ final class ApduErrorCases {
     private byte[] personalizePayload(byte[] studentId, byte[] displayName) {
         return join(new byte[] { 8 }, join(adminPin, join(cardId,
                 join(new byte[] { (byte) studentId.length }, join(studentId, join(studentPin,
-                        join(new byte[] { (byte) displayName.length }, displayName)))))));
+                        join(new byte[] { (byte) displayName.length }, join(displayName, profileFields()))))))));
+    }
+
+    private static byte[] profileFields() {
+        return new byte[] {5, 'C', 'N', 'T', 'T', '1', 0};
     }
 
     private static byte[] grantData(byte[] pin) {

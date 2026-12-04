@@ -21,7 +21,7 @@ import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
 
-import vn.labaccess.desktop.ui.foundation.Icons;
+import vn.labaccess.desktop.ui.foundation.UiBrand;
 import vn.labaccess.desktop.ui.foundation.UiScale;
 import vn.labaccess.desktop.ui.foundation.UiSection;
 
@@ -138,10 +138,10 @@ public final class StaffLoginView {
     }
 
     private HBox brand() {
-        Label mark = new Label("", Icons.identify());
+        Label mark = new Label("", UiBrand.mark(UiScale.SPACE_6));
         mark.getStyleClass().add("la-login-mark");
         Label name = new Label("LabAccess");
-        name.getStyleClass().add("la-brand");
+        name.getStyleClass().addAll("la-brand", "la-brand-name");
         Label subtitle = new Label("Hệ thống quản lý phòng lab");
         subtitle.getStyleClass().add("la-caption");
         VBox identity = new VBox(UiScale.SPACE_1, name, subtitle);
