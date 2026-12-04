@@ -10,7 +10,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.image.ImageView;
-import javafx.scene.image.PixelWriter;
 import javafx.scene.image.WritableImage;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.HBox;
@@ -25,6 +24,7 @@ import vn.labaccess.desktop.ui.foundation.UiSection;
 import vn.labaccess.desktop.card.CardGateway;
 import vn.labaccess.desktop.card.PersonalizeRequest;
 import vn.labaccess.desktop.card.PhotoImage;
+import vn.labaccess.desktop.ui.shared.PhotoRenderer;
 
 import vn.labaccess.desktop.ui.shared.CardOpRunner;
 import vn.labaccess.desktop.ui.shared.PhotoPreview;
@@ -51,6 +51,7 @@ public final class PhotoPanel {
     private final VBox node;
 
     private byte[] cardImage;
+    private long readGeneration;
     private String currentCardId = "";
     private String lockReason;
     private String cardLabel = "Chưa đọc ảnh từ thẻ";
@@ -77,7 +78,8 @@ public final class PhotoPanel {
         readActions.setMaxWidth(ACTION_WIDTH);
         HBox read = new HBox(UiScale.SPACE_3,
                 previewColumn("Nhập PIN và đọc ảnh từ thẻ", cardView,
-                        UiLabels.caption(PhotoImage.WIDTH + " × " + PhotoImage.HEIGHT + " px · ảnh xám")),
+                        UiLabels.caption(PhotoImage.WIDTH + " × " + PhotoImage.HEIGHT
+                                + " px · JPEG màu · tối đa 12 KiB")),
                 readActions);
         Label readTitle = new Label("Đọc ảnh từ thẻ");
         readTitle.getStyleClass().add("la-title");
@@ -155,7 +157,7 @@ public final class PhotoPanel {
         return press(btnRead);
     }
 
-    public boolean loadDraft(Path file) {
+    public java.util.concurrent.CompletableFuture<Boolean> loadDraft(Path file) {
         return uploadPanel.loadDraft(file);
     }
 
@@ -186,6 +188,7 @@ public final class PhotoPanel {
     }
 
     public void clearCardImage(String reason) {
+        readGeneration++;
         cardImage = null;
         cardView.setImage(null);
         cardLabel = "Chưa đọc ảnh từ thẻ — " + reason;
@@ -242,15 +245,26 @@ public final class PhotoPanel {
         }
         UiLabels.clearFieldError(studentPinError);
         fieldStudentPin.clear();
+        long submittedGeneration = ++readGeneration;
+        long submittedEpoch = gateway.connectionEpoch();
+        var snapshot = new java.util.concurrent.atomic.AtomicReference<vn.labaccess.desktop.card.PhotoData>();
         boolean accepted = false;
         try {
             accepted = runner.run("PHOTO read", () -> {
                 try {
-                    return gateway.readPhoto(studentPin);
+                    var result = gateway.readPhoto(studentPin);
+                    if (result.ok()) {
+                        snapshot.set(gateway.lastPhotoData());
+                    }
+                    return result;
                 } finally {
                     Arrays.fill(studentPin, '\0');
                 }
-            }, this::showRead);
+            }, ok -> {
+                if (submittedGeneration == readGeneration && submittedEpoch == gateway.connectionEpoch()) {
+                    showRead(ok, snapshot.get());
+                }
+            });
         } finally {
             if (!accepted) {
                 Arrays.fill(studentPin, '\0');
@@ -258,15 +272,15 @@ public final class PhotoPanel {
         }
     }
 
-    private void showRead(boolean ok) {
-        byte[] photo = gateway.lastPhoto();
-        if (!ok || photo == null || photo.length != PhotoImage.LENGTH) {
-            clearCardImage("đọc ảnh thất bại");
+    private void showRead(boolean ok, vn.labaccess.desktop.card.PhotoData photo) {
+        WritableImage rendered = ok ? PhotoRenderer.render(photo) : null;
+        if (rendered == null) {
+            clearCardImage("đọc hoặc giải mã ảnh thất bại");
             return;
         }
-        cardImage = photo;
-        cardView.setImage(toImage(photo));
-        cardLabel = "Trên thẻ: sha256 " + PhotoImage.fingerprint(photo);
+        cardImage = photo.bytes();
+        cardView.setImage(rendered);
+        cardLabel = "Trên thẻ: JPEG màu · sha256 " + PhotoImage.fingerprint(cardImage);
         uploadPanel.photoReadSucceeded();
         log.accept("GUI hiển thị ảnh thẻ = " + cardLabel + " | trạng thái ảnh = "
                 + valueStatus.getText());
@@ -298,17 +312,5 @@ public final class PhotoPanel {
             return upload.cardHasPhoto() ? UiLabels.Tone.PENDING : UiLabels.Tone.NEUTRAL;
         }
         return Arrays.equals(draft, cardImage) ? UiLabels.Tone.OK : UiLabels.Tone.ERROR;
-    }
-
-    private static WritableImage toImage(byte[] gray) {
-        WritableImage image = new WritableImage(PhotoImage.WIDTH, PhotoImage.HEIGHT);
-        PixelWriter writer = image.getPixelWriter();
-        for (int row = 0; row < PhotoImage.HEIGHT; row++) {
-            for (int column = 0; column < PhotoImage.WIDTH; column++) {
-                int value = gray[row * PhotoImage.WIDTH + column] & 0xFF;
-                writer.setArgb(column, row, 0xFF000000 | (value << 16) | (value << 8) | value);
-            }
-        }
-        return image;
     }
 }

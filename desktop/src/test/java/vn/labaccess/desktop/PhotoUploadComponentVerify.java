@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
@@ -96,12 +97,12 @@ public final class PhotoUploadComponentVerify {
                         && nodes(panel.node(), Button.class).stream().noneMatch(b -> b.getText().equals("Đọc ảnh"))
                         && !text(panel.node()).contains("PIN sinh viên"));
         check("no upload before a draft", !panel.pressUpload() && submission.work == null);
-        check("invalid initial file explains selection failure", !panel.loadDraft(invalid)
+        check("invalid initial file explains selection failure", !PhotoDraftAwait.await(panel.loadDraft(invalid))
                 && !panel.hasDraft() && text(panel.node()).contains("Không đọc được ảnh. Chọn tệp ảnh khác."));
-        check("valid draft uses existing conversion", panel.loadDraft(image)
+        check("valid draft uses existing conversion", PhotoDraftAwait.await(panel.loadDraft(image))
                 && Arrays.equals(panel.draftBytes(), converted(image)));
         byte[] previous = panel.draftBytes();
-        check("invalid replacement retains previous draft", !panel.loadDraft(invalid)
+        check("invalid replacement retains previous draft", !PhotoDraftAwait.await(panel.loadDraft(invalid))
                 && Arrays.equals(previous, panel.draftBytes())
                 && text(panel.node()).contains("Đang giữ ảnh nháp trước đó."));
         byte[] returned = panel.draftBytes();
@@ -117,7 +118,7 @@ public final class PhotoUploadComponentVerify {
                 .allMatch(field -> field.getText().isEmpty())
                 && !text(panel.node()).contains(PersonalizeRequest.adminPinProblem()));
         panel.onCard("aabb");
-        panel.loadDraft(image);
+        PhotoDraftAwait.await(panel.loadDraft(image));
         panel.onCard(" AABB ");
         check("same normalized card preserves draft", panel.hasDraft());
         panel.onCard("ccdd");
@@ -142,7 +143,7 @@ public final class PhotoUploadComponentVerify {
         lay(pickerRoot, 640, 480);
         Fit pickerEmpty = fits(pickerRoot).get(0);
         System.out.println("DO khung Sửa hồ sơ (trống): " + pickerEmpty);
-        picker.loadDraft(image);
+        PhotoDraftAwait.await(picker.loadDraft(image));
         lay(pickerRoot, 640, 480);
         Fit pickerLoaded = fits(pickerRoot).get(0);
         System.out.println("DO khung Sửa hồ sơ (có ảnh): " + pickerLoaded);
@@ -159,7 +160,7 @@ public final class PhotoUploadComponentVerify {
         VBox photoRoot = photoPanel.node();
         UiTheme.apply(new Scene(photoRoot, 1180, 672));
         lay(photoRoot, 1180, 672);
-        photoPanel.loadDraft(image);
+        PhotoDraftAwait.await(photoPanel.loadDraft(image));
         lay(photoRoot, 1180, 672);
         List<Fit> photoFits = fits(photoRoot);
         photoFits.forEach(fit -> System.out.println("DO khung tab Ảnh: " + fit));
@@ -282,7 +283,7 @@ public final class PhotoUploadComponentVerify {
         PhotoUploadPanel panel = new PhotoUploadPanel(new CardGateway(new PhotoCard()), submission,
                 ignored -> { });
         panel.setEnabled(true, null);
-        panel.loadDraft(image);
+        PhotoDraftAwait.await(panel.loadDraft(image));
         char[] pin = randomPin();
         try {
             panel.fillAdminPin(pin);
@@ -315,18 +316,20 @@ public final class PhotoUploadComponentVerify {
         PhotoCard card = new PhotoCard();
         Submission submission = new Submission();
         PhotoUploadPanel panel = fx(() -> {
-            PhotoUploadPanel value = new PhotoUploadPanel(new CardGateway(card), submission, ignored -> { });
+            PhotoUploadPanel value = new PhotoUploadPanel(readyGateway(card), submission, ignored -> { });
             value.onCard("aabb");
             value.setEnabled(true, null);
-            value.loadDraft(image);
+            PhotoDraftAwait.await(value.loadDraft(image));
             submit(value);
             return value;
         });
         CardOperationResult result = submission.work.call();
-        check("upload uses existing gateway write protocol without Student VERIFY", result.ok()
-                && card.commands.size() == 34 && card.commands.get(0) == 0x32
-                && card.commands.get(33) == 0x35
-                && card.commands.subList(1, 33).stream().allMatch(ins -> ins == 0x33)
+        int expectedChunks = (converted(image).length + PhotoImage.CHUNK_MAX_LENGTH - 1)
+                / PhotoImage.CHUNK_MAX_LENGTH;
+        check("upload uses JPEG INFO + BEGIN + variable chunks + FINISH without Student VERIFY", result.ok()
+                && card.commands.size() == expectedChunks + 3 && card.commands.get(0) == 0x37
+                && card.commands.get(1) == 0x32 && card.commands.get(card.commands.size() - 1) == 0x35
+                && card.commands.subList(2, card.commands.size() - 1).stream().allMatch(ins -> ins == 0x33)
                 && Arrays.equals(card.image, converted(image)) && allZero(submission.pin));
         fx(() -> {
             submission.finished.accept(result.ok());
@@ -334,7 +337,7 @@ public final class PhotoUploadComponentVerify {
                     && text(panel.node()).contains("Đã ghi ảnh lên thẻ.")
                     && !text(panel.node()).contains("PIN sinh viên"));
             panel.onCard("ccdd");
-            panel.loadDraft(image);
+            PhotoDraftAwait.await(panel.loadDraft(image));
             submit(panel);
             panel.onCard("eeff");
             submission.finished.accept(true);
@@ -345,7 +348,7 @@ public final class PhotoUploadComponentVerify {
         submission.work.call();
         check("late worker still wipes captured PIN", allZero(submission.pin));
         fx(() -> {
-            panel.loadDraft(image);
+            PhotoDraftAwait.await(panel.loadDraft(image));
             submit(panel);
             return null;
         });
@@ -488,8 +491,17 @@ public final class PhotoUploadComponentVerify {
         }
     }
 
+    private static CardGateway readyGateway(PhotoCard card) throws CardException {
+        CardGateway gateway = new CardGateway(card);
+        if (!gateway.identify().ok()) {
+            throw new AssertionError("fixture must identify v2 card");
+        }
+        card.commands.clear();
+        return gateway;
+    }
+
     private static final class PhotoCard extends CardChannel {
-        private final byte[] image = new byte[PhotoImage.LENGTH];
+        private byte[] image;
         private final List<Integer> commands = new ArrayList<>();
         private boolean failTransport;
 
@@ -499,14 +511,36 @@ public final class PhotoUploadComponentVerify {
                 throw new CardException("fixture transport failure");
             }
             int ins = command.getINS();
+            if (ins == 0xA4) {
+                return response(new byte[0]);
+            }
+            if (ins == 0x10) {
+                byte[] aid = HexFormat.of().parseHex("F04C4142010101");
+                ByteBuffer status = ByteBuffer.allocate(11 + aid.length + 9);
+                status.put("LABACCESS".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                status.put((byte) 2).put((byte) aid.length).put(aid).put((byte) 1);
+                status.putLong(1);
+                return response(status.array());
+            }
             commands.add(ins);
-            if (ins == 0x33) {
+            if (ins == 0x37) {
+                return response(new byte[] {1, 2, (byte) 180, (byte) 240, 0, 0, 0});
+            } else if (ins == 0x32) {
+                byte[] begin = command.getData();
+                image = new byte[((begin[11] & 255) << 8) | (begin[12] & 255)];
+            } else if (ins == 0x33) {
                 byte[] chunk = command.getData();
                 System.arraycopy(chunk, 0, image, (command.getP1() << 8) | command.getP2(), chunk.length);
-            } else if (ins != 0x32 && ins != 0x35) {
+            } else if (ins != 0x35) {
                 throw new AssertionError("unexpected instruction " + ins);
             }
-            return new ResponseAPDU(new byte[] {(byte) 0x90, 0});
+            return response(new byte[0]);
+        }
+
+        private static ResponseAPDU response(byte[] data) {
+            byte[] response = Arrays.copyOf(data, data.length + 2);
+            response[data.length] = (byte) 0x90;
+            return new ResponseAPDU(response);
         }
 
         @Override

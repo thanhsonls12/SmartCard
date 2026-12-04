@@ -1,26 +1,29 @@
 package vn.labaccess.desktop.ui.photo;
 
 import java.io.File;
-import java.io.IOException;
 import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.FutureTask;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 
+import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
-import javafx.scene.image.PixelWriter;
-import javafx.scene.image.WritableImage;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 import vn.labaccess.desktop.ui.foundation.UiScale;
-
 import vn.labaccess.desktop.card.PhotoImage;
-
+import vn.labaccess.desktop.ui.shared.PhotoRenderer;
 import vn.labaccess.desktop.ui.shared.PhotoPreview;
 import vn.labaccess.desktop.ui.shared.UiLabels;
 
@@ -31,6 +34,7 @@ public final class PhotoDraftPicker {
 
     private final Consumer<String> log;
     private final Runnable onChanged;
+    private final Executor importer;
     private final Button btnChoose = new Button(CHOOSE_CAPTION);
     private final Label draftError = UiLabels.fieldError();
     private final Label draftName = UiLabels.caption("Chưa chọn tệp");
@@ -40,10 +44,21 @@ public final class PhotoDraftPicker {
 
     private byte[] draft;
     private String label = EMPTY_LABEL;
+    private String chooseCaption = CHOOSE_CAPTION;
+    private long revision;
+    private boolean processing;
+    private FutureTask<Void> importTask;
+    private CompletableFuture<Boolean> completion;
+    private LongSupplier sessionEpoch = () -> 0;
 
     public PhotoDraftPicker(Consumer<String> log, Runnable onChanged) {
+        this(log, onChanged, PhotoDraftLoader::execute);
+    }
+
+    PhotoDraftPicker(Consumer<String> log, Runnable onChanged, Executor importer) {
         this.log = log;
         this.onChanged = onChanged;
+        this.importer = importer;
         btnChoose.setOnAction(event -> choose());
         btnChoose.getStyleClass().add("la-action");
         UiLabels.apduHint(btnChoose, "chọn tệp trên máy, không gửi APDU");
@@ -51,6 +66,30 @@ public final class PhotoDraftPicker {
         node = new VBox(UiScale.SPACE_2, preview, draftName, btnChoose, draftError);
         node.setAlignment(Pos.TOP_LEFT);
         node.setMaxHeight(Double.MAX_VALUE);
+        node.sceneProperty().addListener((observable, before, scene) -> {
+            if (scene == null) {
+                invalidateImport();
+                changed();
+            } else {
+                observeWindow(scene.getWindow());
+                scene.windowProperty().addListener((property, oldWindow, window) -> observeWindow(window));
+            }
+        });
+    }
+
+    private void observeWindow(Window window) {
+        if (window != null) {
+            window.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
+                if (node.getScene() != null && node.getScene().getWindow() == window) {
+                    invalidateImport();
+                    changed();
+                }
+            });
+        }
+    }
+
+    public void setSessionEpoch(LongSupplier epoch) {
+        sessionEpoch = epoch;
     }
 
     public VBox node() {
@@ -62,7 +101,12 @@ public final class PhotoDraftPicker {
     }
 
     void setChooseCaption(String caption) {
-        btnChoose.setText(caption);
+        chooseCaption = caption;
+        refreshChooseCaption();
+    }
+
+    private void refreshChooseCaption() {
+        btnChoose.setText(processing ? "Đang xử lý ảnh…" : chooseCaption);
     }
 
     boolean pressChoose() {
@@ -73,27 +117,88 @@ public final class PhotoDraftPicker {
         return true;
     }
 
-    public boolean loadDraft(Path file) {
+    public CompletableFuture<Boolean> loadDraft(Path file) {
+        if (!Platform.isFxApplicationThread()) {
+            throw new IllegalStateException("Chọn ảnh phải được yêu cầu từ JavaFX thread");
+        }
+        invalidateImport();
+        long requestedRevision = revision;
+        long requestedEpoch = sessionEpoch.getAsLong();
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        completion = result;
+        processing = true;
+        refreshChooseCaption();
+        UiLabels.clearFieldError(draftError);
+        changed();
+        importTask = new FutureTask<>(() -> {
+            try {
+                byte[] converted = PhotoDraft.fromFile(file);
+                Platform.runLater(() -> finishImport(file, converted, null, requestedRevision, requestedEpoch, result));
+            } catch (Exception failure) {
+                Platform.runLater(() -> finishImport(file, null, failure, requestedRevision, requestedEpoch, result));
+            }
+            return null;
+        });
         try {
-            byte[] converted = PhotoDraft.fromFile(file);
-            draft = converted;
-            draftView.setImage(toImage(converted));
-            draftName.setText(String.valueOf(file.getFileName()));
-            draftName.setTooltip(new Tooltip(draftName.getText()));
-            label = "Bản nháp: " + draftName.getText() + " sha256 " + PhotoImage.fingerprint(converted);
-            UiLabels.clearFieldError(draftError);
-            changed();
-            return true;
-        } catch (IOException exception) {
+            importer.execute(importTask);
+        } catch (RuntimeException failure) {
+            finishImport(file, null, failure, requestedRevision, requestedEpoch, result);
+        }
+        return result;
+    }
+
+    private void finishImport(Path file, byte[] converted, Exception failure, long requestedRevision,
+            long requestedEpoch, CompletableFuture<Boolean> result) {
+        if (requestedRevision != revision || requestedEpoch != sessionEpoch.getAsLong()) {
+            if (requestedRevision == revision) {
+                invalidateImport();
+                changed();
+            }
+            result.complete(false);
+            return;
+        }
+        processing = false;
+        refreshChooseCaption();
+        importTask = null;
+        completion = null;
+        var rendered = failure == null ? PhotoRenderer.render(converted) : null;
+        if (rendered == null) {
             UiLabels.setFieldError(draftError, draft == null
                     ? "Không đọc được ảnh. Chọn tệp ảnh khác."
                     : "Không đọc được ảnh mới. Đang giữ ảnh nháp trước đó.");
-            log.accept("[FAIL] PHOTO chọn ảnh: " + exception.getMessage());
-            return false;
+            log.accept("[FAIL] PHOTO chọn ảnh: "
+                    + (failure == null ? "Không giải mã được JPEG" : failure.getMessage()));
+            changed();
+            result.complete(false);
+            return;
+        }
+        draft = converted;
+        draftView.setImage(rendered);
+        draftName.setText(String.valueOf(file.getFileName()));
+        draftName.setTooltip(new Tooltip(draftName.getText()));
+        label = "Bản nháp: " + draftName.getText() + " · JPEG " + converted.length
+                + " byte · sha256 " + PhotoImage.fingerprint(converted);
+        UiLabels.clearFieldError(draftError);
+        changed();
+        result.complete(true);
+    }
+
+    private void invalidateImport() {
+        revision++;
+        processing = false;
+        refreshChooseCaption();
+        if (importTask != null) {
+            importTask.cancel(true);
+            importTask = null;
+        }
+        if (completion != null) {
+            completion.complete(false);
+            completion = null;
         }
     }
 
     public void clearDraft() {
+        invalidateImport();
         UiLabels.clearFieldError(draftError);
         draft = null;
         draftView.setImage(null);
@@ -101,6 +206,14 @@ public final class PhotoDraftPicker {
         draftName.setTooltip(null);
         label = EMPTY_LABEL;
         changed();
+    }
+
+    public boolean isProcessing() {
+        return processing;
+    }
+
+    public long revision() {
+        return revision;
     }
 
     public boolean hasDraft() {
@@ -112,7 +225,7 @@ public final class PhotoDraftPicker {
     }
 
     String label() {
-        return label;
+        return processing ? "Đang xử lý ảnh…" : label;
     }
 
     public void setLabel(String text) {
@@ -130,31 +243,20 @@ public final class PhotoDraftPicker {
     }
 
     private void choose() {
+        long chooserRevision = revision;
+        long chooserEpoch = sessionEpoch.getAsLong();
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Chọn ảnh (chuyển thành grayscale 64×64)");
+        chooser.setTitle("Chọn ảnh (JPEG màu 180×240, tối đa 12 KiB)");
         chooser.getExtensionFilters().addAll(
                 new FileChooser.ExtensionFilter("Ảnh", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif"),
                 new FileChooser.ExtensionFilter("Tất cả tệp", "*.*"));
-        File file = chooser.showOpenDialog(node.getScene() == null
-                ? null : node.getScene().getWindow());
-        if (file != null) {
+        File file = chooser.showOpenDialog(node.getScene() == null ? null : node.getScene().getWindow());
+        if (file != null && chooserRevision == revision && chooserEpoch == sessionEpoch.getAsLong()) {
             loadDraft(file.toPath());
         }
     }
 
     private void changed() {
         onChanged.run();
-    }
-
-    private static WritableImage toImage(byte[] gray) {
-        WritableImage image = new WritableImage(PhotoImage.WIDTH, PhotoImage.HEIGHT);
-        PixelWriter writer = image.getPixelWriter();
-        for (int row = 0; row < PhotoImage.HEIGHT; row++) {
-            for (int column = 0; column < PhotoImage.WIDTH; column++) {
-                int value = gray[row * PhotoImage.WIDTH + column] & 0xFF;
-                writer.setArgb(column, row, 0xFF000000 | (value << 16) | (value << 8) | value);
-            }
-        }
-        return image;
     }
 }

@@ -1,4 +1,12 @@
-package vn.labaccess.card;
+package vn.labaccess.card.photo;
+
+import vn.labaccess.card.pin.AdminPinVerifier;
+import vn.labaccess.card.pin.PinFormat;
+import vn.labaccess.card.pin.PinStore;
+import vn.labaccess.card.protocol.ApduChecks;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
+import vn.labaccess.card.state.CardState;
 
 import javacard.framework.APDU;
 import javacard.framework.APDUException;
@@ -6,16 +14,20 @@ import javacard.framework.ISO7816;
 import javacard.framework.ISOException;
 import javacard.framework.Util;
 
-final class PhotoHandler {
+public final class PhotoHandler {
+    private static final short INFO_OFFSET_HEIGHT = (short) 3;
+    private static final short INFO_OFFSET_LENGTH = (short) 4;
+    private static final short INFO_OFFSET_READY = (short) 6;
+
     private PhotoHandler() {
     }
 
-    static void handlePhotoBegin(APDU apdu, byte[] buffer,
+    public static void handlePhotoBegin(APDU apdu, byte[] buffer,
             CardState state, PinStore pins, PhotoStore photos) {
         beginPhotoUpload(apdu, buffer, false, state, pins, photos);
     }
 
-    static void handlePhotoReplaceBegin(APDU apdu, byte[] buffer,
+    public static void handlePhotoReplaceBegin(APDU apdu, byte[] buffer,
             CardState state, PinStore pins, PhotoStore photos) {
         beginPhotoUpload(apdu, buffer, true, state, pins, photos);
     }
@@ -41,7 +53,7 @@ final class PhotoHandler {
                     Protocol.ADMIN_PIN_LENGTH);
             AdminPinVerifier.verify(pins.admin(), state.commandData(),
                     Protocol.PHOTO_BEGIN_OFFSET_ADMIN_PIN);
-            photos.openUpload();
+            photos.openUpload(Util.getShort(state.commandData(), Protocol.PHOTO_BEGIN_OFFSET_TOTAL));
         } catch (ISOException exception) {
             throw exception;
         } catch (APDUException exception) {
@@ -56,15 +68,15 @@ final class PhotoHandler {
 
     private static void requirePhotoFormat(byte[] data) {
         short total = Util.getShort(data, Protocol.PHOTO_BEGIN_OFFSET_TOTAL);
-        if (data[Protocol.PHOTO_BEGIN_OFFSET_FORMAT] != Protocol.PHOTO_FORMAT_GRAYSCALE_RAW8
+        if (data[Protocol.PHOTO_BEGIN_OFFSET_FORMAT] != Protocol.PHOTO_FORMAT_JPEG
                 || data[Protocol.PHOTO_BEGIN_OFFSET_WIDTH] != (byte) Protocol.PHOTO_WIDTH
                 || data[Protocol.PHOTO_BEGIN_OFFSET_HEIGHT] != (byte) Protocol.PHOTO_HEIGHT
-                || total != Protocol.PHOTO_LENGTH) {
+                || total <= (short) 0 || total > Protocol.PHOTO_LENGTH) {
             ISOException.throwIt(Sw.WRONG_DATA);
         }
     }
 
-    static void handlePhotoWriteChunk(APDU apdu, byte[] buffer, CardState state, PhotoStore photos) {
+    public static void handlePhotoWriteChunk(APDU apdu, byte[] buffer, CardState state, PhotoStore photos) {
         try {
             short offset = Util.getShort(buffer, ISO7816.OFFSET_P1);
             if (!photos.uploadOpen()) {
@@ -79,7 +91,8 @@ final class PhotoHandler {
             if (offset != photos.uploadOffset()) {
                 ISOException.throwIt(Sw.WRONG_P1P2);
             }
-            if ((short) (offset + lc) > photos.capacity()) {
+            if (offset < (short) 0 || offset > photos.uploadLength()
+                    || lc > (short) (photos.uploadLength() - offset)) {
                 ISOException.throwIt(Sw.WRONG_P1P2);
             }
             photos.appendUploaded(state.commandData(), (short) 0, lc);
@@ -94,17 +107,17 @@ final class PhotoHandler {
         }
     }
 
-    static void handlePhotoFinish(APDU apdu, byte[] buffer, PhotoStore photos) {
+    public static void handlePhotoFinish(APDU apdu, byte[] buffer, PhotoStore photos) {
         try {
             ApduChecks.requireZeroP1P2(buffer);
             requireNoDataNoLe(apdu);
             if (!photos.uploadOpen()) {
                 ISOException.throwIt(Sw.CONDITIONS_NOT_SATISFIED);
             }
-            if (photos.uploadOffset() < photos.capacity()) {
+            if (photos.uploadOffset() != photos.uploadLength()) {
                 ISOException.throwIt(Sw.CONDITIONS_NOT_SATISFIED);
             }
-            photos.commitPhoto(photos.capacity());
+            photos.commitPhoto(photos.uploadLength());
         } catch (ISOException exception) {
             throw exception;
         } catch (APDUException exception) {
@@ -112,6 +125,28 @@ final class PhotoHandler {
         } catch (RuntimeException exception) {
             ISOException.throwIt(Sw.INTERNAL_ERROR);
         }
+    }
+
+    public static void handlePhotoInfo(APDU apdu, byte[] buffer, CardState state, PhotoStore photos) {
+        ApduChecks.requireZeroP1P2(buffer);
+        short ne = apdu.setOutgoing();
+        if (ne < Protocol.PHOTO_INFO_LENGTH) {
+            ISOException.throwIt(Sw.WRONG_LENGTH);
+        }
+        if (!state.isIssued()) {
+            ISOException.throwIt(Sw.CONDITIONS_NOT_SATISFIED);
+        }
+        if (photos.ready()) {
+            photos.checkRecord();
+        }
+        buffer[0] = (byte) 1;
+        buffer[1] = Protocol.PHOTO_FORMAT_JPEG;
+        buffer[2] = (byte) Protocol.PHOTO_WIDTH;
+        buffer[INFO_OFFSET_HEIGHT] = (byte) Protocol.PHOTO_HEIGHT;
+        Util.setShort(buffer, INFO_OFFSET_LENGTH, photos.ready() ? photos.length() : (short) 0);
+        buffer[INFO_OFFSET_READY] = photos.ready() ? (byte) 1 : (byte) 0;
+        apdu.setOutgoingLength(Protocol.PHOTO_INFO_LENGTH);
+        apdu.sendBytes((short) 0, Protocol.PHOTO_INFO_LENGTH);
     }
 
     private static void requireNoDataNoLe(APDU apdu) {
@@ -124,7 +159,7 @@ final class PhotoHandler {
         }
     }
 
-    static boolean handlePhotoReadChunk(APDU apdu, byte[] buffer, PinStore pins, PhotoStore photos) {
+    public static boolean handlePhotoReadChunk(APDU apdu, byte[] buffer, PinStore pins, PhotoStore photos) {
         try {
             short offset = Util.getShort(buffer, ISO7816.OFFSET_P1);
             short ne = apdu.setOutgoing();
@@ -139,7 +174,7 @@ final class PhotoHandler {
             }
             photos.checkRecord();
             short length = photos.length();
-            if (offset > length) {
+            if (offset < (short) 0 || offset > length) {
                 ISOException.throwIt(Sw.WRONG_P1P2);
             }
             if (offset == length) {

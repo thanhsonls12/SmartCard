@@ -5,6 +5,15 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.IIOImage;
+import javax.imageio.plugins.jpeg.JPEGImageWriteParam;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.ImageOutputStream;
 import java.nio.file.Path;
 
 import javax.imageio.ImageIO;
@@ -19,14 +28,32 @@ public final class PhotoDraft {
     }
 
     public static byte[] fromFile(Path file) throws IOException {
-        BufferedImage source = ImageIO.read(file.toFile());
-        if (source == null) {
-            throw new IOException("không đọc được ảnh: " + file.getFileName());
+        if (Files.size(file) > 20L * 1024 * 1024) {
+            throw new IOException("Tệp ảnh vượt 20 MiB");
         }
-        return fromImage(source);
+        try (ImageInputStream input = ImageIO.createImageInputStream(file.toFile())) {
+            var readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) {
+                throw new IOException("Không đọc được ảnh: " + file.getFileName());
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                long pixels = (long) reader.getWidth(0) * reader.getHeight(0);
+                if (pixels <= 0 || pixels > 20_000_000L) {
+                    throw new IOException("Ảnh phải trong giới hạn 20 triệu pixel");
+                }
+                return fromImage(reader.read(0));
+            } finally {
+                reader.dispose();
+            }
+        }
     }
 
     public static byte[] fromImage(BufferedImage source) {
+        if (source == null || (long) source.getWidth() * source.getHeight() > 20_000_000L) {
+            throw new IllegalArgumentException("Ảnh không hợp lệ hoặc vượt 20 triệu pixel");
+        }
         BufferedImage canvas = new BufferedImage(
                 PhotoImage.WIDTH, PhotoImage.HEIGHT, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = canvas.createGraphics();
@@ -48,20 +75,32 @@ public final class PhotoDraft {
         } finally {
             graphics.dispose();
         }
-        byte[] gray = new byte[PhotoImage.LENGTH];
-        for (int row = 0; row < PhotoImage.HEIGHT; row++) {
-            for (int column = 0; column < PhotoImage.WIDTH; column++) {
-                gray[row * PhotoImage.WIDTH + column] =
-                        (byte) luminance(canvas.getRGB(column, row));
+        try {
+            for (int quality = 90; quality >= 80; quality--) {
+                byte[] encoded = encode(canvas, quality);
+                if (encoded.length <= PhotoImage.LENGTH) {
+                    return encoded;
+                }
             }
+            throw new IllegalArgumentException("Ảnh quá nhiều chi tiết để giữ chất lượng Q80 trong 12 KiB");
+        } catch (IOException failure) {
+            throw new IllegalArgumentException("Không nén được JPEG", failure);
         }
-        return gray;
     }
 
-    private static int luminance(int rgb) {
-        int red = (rgb >> 16) & 0xFF;
-        int green = (rgb >> 8) & 0xFF;
-        int blue = rgb & 0xFF;
-        return (299 * red + 587 * green + 114 * blue + 500) / 1000;
+    private static byte[] encode(BufferedImage image, int quality) throws IOException {
+        ImageWriter writer = ImageIO.getImageWritersByFormatName("JPEG").next();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ImageOutputStream output = ImageIO.createImageOutputStream(bytes)) {
+            writer.setOutput(output);
+            JPEGImageWriteParam params = (JPEGImageWriteParam) writer.getDefaultWriteParam();
+            params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+            params.setCompressionQuality(quality / 100f);
+            params.setOptimizeHuffmanTables(true);
+            writer.write(null, new IIOImage(image, null, null), params);
+        } finally {
+            writer.dispose();
+        }
+        return bytes.toByteArray();
     }
 }

@@ -22,6 +22,7 @@ import vn.labaccess.desktop.card.PhotoImage;
 
 import vn.labaccess.desktop.ui.shared.CardOpRunner;
 import vn.labaccess.desktop.ui.shared.PinOperation;
+import vn.labaccess.desktop.ui.shared.UiDialogs;
 import vn.labaccess.desktop.ui.shared.UiLabels;
 import vn.labaccess.desktop.ui.shared.UiRows;
 
@@ -69,6 +70,7 @@ public final class PhotoUploadPanel {
         this.onChanged = onChanged;
         this.combinedPanel = combinedPanel;
         this.picker = new PhotoDraftPicker(log, this::changed);
+        this.picker.setSessionEpoch(gateway::connectionEpoch);
 
         fieldAdminPin.setPrefColumnCount(10);
         fieldAdminPin.setPromptText(PersonalizeRequest.ADMIN_PIN_LENGTH + " chữ số");
@@ -115,7 +117,7 @@ public final class PhotoUploadPanel {
 
     private void refreshActions() {
         picker.setEnabled(panelEnabled);
-        btnUpload.setDisable(!panelEnabled || !picker.hasDraft() || cardHasPhoto);
+        btnUpload.setDisable(!panelEnabled || picker.isProcessing() || !picker.hasDraft() || cardHasPhoto);
         fieldAdminPin.setDisable(!panelEnabled || cardHasPhoto);
         picker.setChooseCaption(combinedPanel && cardHasPhoto ? "Chọn ảnh đối chiếu…" : "Chọn ảnh…");
         String reason = lockReason != null ? lockReason
@@ -140,7 +142,7 @@ public final class PhotoUploadPanel {
         return true;
     }
 
-    public boolean loadDraft(Path file) {
+    public java.util.concurrent.CompletableFuture<Boolean> loadDraft(Path file) {
         return picker.loadDraft(file);
     }
 
@@ -200,7 +202,7 @@ public final class PhotoUploadPanel {
     }
 
     private void upload() {
-        if (!picker.hasDraft()) {
+        if (picker.isProcessing() || !picker.hasDraft()) {
             log.accept("[FAIL] PHOTO upload: chưa chọn ảnh");
             return;
         }
@@ -214,19 +216,24 @@ public final class PhotoUploadPanel {
         UiLabels.clearFieldError(adminPinError);
         byte[] image = picker.draftBytes();
         long submittedGeneration = generation;
+        long submittedRevision = picker.revision();
+        long submittedEpoch = gateway.connectionEpoch();
         boolean accepted = false;
         try {
             if (!confirmWrite()) {
                 log.accept("[INFO] PHOTO upload: operator chưa xác nhận, không gửi lệnh ảnh");
                 return;
             }
-            if (submittedGeneration != generation || !panelEnabled || cardHasPhoto) {
+            if (submittedGeneration != generation || submittedRevision != picker.revision()
+                    || submittedEpoch != gateway.connectionEpoch() || picker.isProcessing()
+                    || !panelEnabled || cardHasPhoto) {
                 return;
             }
             fieldAdminPin.clear();
             accepted = runner.run("PHOTO upload",
                     PinOperation.of(() -> gateway.uploadPhoto(image, adminPin), adminPin), ok -> {
-                if (submittedGeneration == generation) {
+                if (submittedGeneration == generation && submittedRevision == picker.revision()
+                        && submittedEpoch == gateway.connectionEpoch()) {
                     showUpload(ok, image);
                 }
             });
@@ -241,9 +248,9 @@ public final class PhotoUploadPanel {
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
         confirmation.setTitle("Xác nhận ghi ảnh lên thẻ");
         confirmation.setHeaderText("Ghi ảnh nháp lên thẻ?");
-        confirmation.setContentText("Ảnh chỉ được ghi một lần. Sau khi ghi thành công,"
-                + " không thể thay ảnh trên thẻ này. Thẻ đã có ảnh sẽ từ chối lệnh ghi.");
-        return UiLabels.confirm(confirmation, node, "Ghi ảnh");
+        confirmation.setContentText("Ghi ảnh lần đầu lên thẻ. Thẻ đã có ảnh sẽ từ chối lệnh này."
+                + " Muốn thay ảnh đã có, dùng chức năng Thay ảnh trong Sửa hồ sơ.");
+        return UiDialogs.confirm(confirmation, node, "Ghi ảnh");
     }
 
     private void showUpload(boolean ok, byte[] image) {
@@ -267,7 +274,8 @@ public final class PhotoUploadPanel {
 
     private void refreshStatus() {
         valueStatus.setText(picker.label());
-        summaryStatus.setText((picker.hasDraft() ? "Đã chọn ảnh nháp." : "Chưa chọn ảnh nháp.")
+        summaryStatus.setText((picker.isProcessing() ? "Đang xử lý ảnh…"
+                : picker.hasDraft() ? "Đã chọn ảnh nháp." : "Chưa chọn ảnh nháp.")
                 + (uploadFeedback.isEmpty() ? "" : " " + uploadFeedback));
         UiLabels.applyNoteTone(summaryStatus, uploadFailed ? UiLabels.Tone.ERROR
                 : cardHasPhoto ? UiLabels.Tone.OK : UiLabels.Tone.NEUTRAL);

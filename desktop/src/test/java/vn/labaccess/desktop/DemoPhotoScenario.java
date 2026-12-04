@@ -31,14 +31,14 @@ final class DemoPhotoScenario {
         }
         steps.add(() -> {
             log.accept("DEMO: chọn ảnh mẫu bất đối xứng " + sample.getFileName()
-                    + " — kỳ vọng preview ảnh nháp hiện 64×64");
-            if (!photoPanel.loadDraft(sample)) {
+                    + " — kỳ vọng preview JPEG màu 180×240");
+            if (!PhotoDraftAwait.await(photoPanel.loadDraft(sample))) {
                 log.accept("DEMO: không nạp được ảnh mẫu");
             }
         });
         steps.add(() -> {
             photoPanel.fillAdminPin(adminPin);
-            log.accept("DEMO: upload ảnh nháp — kỳ vọng PHOTO_BEGIN + 32 chunk + FINISH 9000");
+            log.accept("DEMO: upload ảnh nháp — kỳ vọng PHOTO_INFO + PHOTO_BEGIN + chunk JPEG + FINISH 9000");
             fire(photoPanel.pressUpload(), "PHOTO upload");
         });
         steps.add(() -> {
@@ -50,7 +50,7 @@ final class DemoPhotoScenario {
         });
         steps.add(() -> {
             photoPanel.fillStudentPin(studentPin);
-            log.accept("DEMO: đọc ảnh từ thẻ — kỳ vọng VERIFY + 32 chunk 9000");
+            log.accept("DEMO: đọc ảnh từ thẻ — kỳ vọng PHOTO_INFO + VERIFY + chunk theo độ dài JPEG");
             fire(photoPanel.pressRead(), "PHOTO read");
         });
         steps.add(this::verify);
@@ -98,7 +98,7 @@ final class DemoPhotoScenario {
         }
         String mismatch = PhotoImage.firstMismatch(draft, card);
         log.accept("DEMO: so ảnh nháp với ảnh đọc từ thẻ — "
-                + (mismatch == null ? "khớp từng byte (4096 byte)" : mismatch));
+                + (mismatch == null ? "khớp từng byte (" + draft.length + " byte JPEG)" : mismatch));
         log.accept("DEMO: hướng hàng/cột — góc trên-trái=" + grey(draft, 8, 8)
                 + " trên-phải=" + grey(draft, 55, 8)
                 + " dưới-trái=" + grey(draft, 8, 55)
@@ -110,7 +110,12 @@ final class DemoPhotoScenario {
     }
 
     private static int grey(byte[] photo, int column, int row) {
-        return photo[row * PhotoImage.WIDTH + column] & 0xFF;
+        try {
+            var image = PhotoImage.decodeJpeg(photo);
+            return image.getRGB(column * image.getWidth() / 64, row * image.getHeight() / 64) & 0xFF;
+        } catch (java.io.IOException failure) {
+            throw new IllegalStateException("Không giải mã được JPEG đọc lại", failure);
+        }
     }
 
     java.nio.file.Path sample() {

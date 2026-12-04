@@ -2,6 +2,7 @@ package vn.labaccess.desktop.card;
 
 import java.util.Arrays;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 
 import javax.smartcardio.CardException;
 import javax.smartcardio.CommandAPDU;
@@ -20,14 +21,17 @@ public final class CardPhotoCommands {
     private final CardTransport transport;
     private final PinCheck pinCheck;
     private final IntConsumer responseSwSink;
+    private final Supplier<CardStatus> status;
 
-    private byte[] lastPhoto;
+    private volatile PhotoData lastPhoto;
     private boolean photoAbsent;
 
-    public CardPhotoCommands(CardTransport transport, PinCheck pinCheck, IntConsumer responseSwSink) {
+    public CardPhotoCommands(CardTransport transport, PinCheck pinCheck, IntConsumer responseSwSink,
+            Supplier<CardStatus> status) {
         this.transport = transport;
         this.pinCheck = pinCheck;
         this.responseSwSink = responseSwSink;
+        this.status = status;
     }
 
     ResponseAPDU transmitPhotoBegin(byte[] data) throws CardException {
@@ -75,15 +79,23 @@ public final class CardPhotoCommands {
         transport.requireConnected();
         lastPhoto = null;
         photoAbsent = false;
-        if (image == null || image.length != PhotoImage.LENGTH) {
-            return CardOperationResult.fail("ảnh phải đúng " + PhotoImage.LENGTH
-                    + " byte grayscale raw 8-bit (chưa gửi APDU)");
+        if (!PhotoImage.validJpeg(image)) {
+            return CardOperationResult.fail("ảnh phải là JPEG 180 × 240, tối đa 12 KiB (chưa gửi APDU)");
         }
         if (adminPin == null || adminPin.length != PhotoImage.ADMIN_PIN_LENGTH) {
             return CardOperationResult.fail("admin PIN phải đúng " + PhotoImage.ADMIN_PIN_LENGTH
                     + " ký tự (chưa gửi APDU)");
         }
-        byte[] beginData = PhotoImage.beginPayload(adminPin);
+        CardStatus session = status.get();
+        if (session == null || session.protocolVersion() != CardProtocol.VERSION) {
+            return CardOperationResult.fail("Cần kết nối và nhận diện applet hiện hành trước khi ghi ảnh"
+                    + " (chưa gửi APDU)");
+        }
+        ResponseAPDU info = transmitPhotoInfo();
+        if (!validInfo(info)) {
+            return CardOperationResult.fail("Không đọc được định dạng ảnh của thẻ");
+        }
+        byte[] beginData = PhotoImage.beginPayload(adminPin, image.length);
         String beginName = replace ? "PHOTO_REPLACE_BEGIN" : "PHOTO_BEGIN";
         try {
             ResponseAPDU begin = replace ? transmitPhotoReplaceBegin(beginData)
@@ -99,8 +111,8 @@ public final class CardPhotoCommands {
 
             int offset = 0;
             int chunks = 0;
-            while (offset < PhotoImage.LENGTH) {
-                int length = PhotoImage.chunkLength(offset);
+            while (offset < image.length) {
+                int length = Math.min(PhotoImage.CHUNK_MAX_LENGTH, image.length - offset);
                 ResponseAPDU write = transmitPhotoWriteChunk(offset,
                         PhotoImage.chunk(image, offset, length));
                 if (write.getSW() != Sw.OK) {
@@ -135,44 +147,87 @@ public final class CardPhotoCommands {
         return chunk;
     }
 
+    private ResponseAPDU transmitPhotoInfo() throws CardException {
+        ResponseAPDU response = transport.transmit(new CommandAPDU(CardProtocol.CLA_APPLICATION,
+                0x37, 0, 0, 7));
+        responseSwSink.accept(response.getSW());
+        return response;
+    }
+
+    private static boolean validInfo(ResponseAPDU response) {
+        byte[] data = response.getData();
+        if (response.getSW() != Sw.OK || data.length != 7 || data[0] != 1
+                || data[1] != PhotoImage.FORMAT_JPEG || (data[2] & 255) != PhotoImage.WIDTH
+                || (data[3] & 255) != PhotoImage.HEIGHT || (data[6] != 0 && data[6] != 1)) {
+            return false;
+        }
+        int length = (data[4] & 255) << 8 | data[5] & 255;
+        return data[6] == 0 ? length == 0 : length > 0 && length <= PhotoImage.LENGTH;
+    }
+
     CardOperationResult readPhoto(char[] pin) throws CardException {
         transport.requireConnected();
         lastPhoto = null;
         photoAbsent = false;
+        CardStatus session = status.get();
+        if (session == null || session.protocolVersion() != CardProtocol.VERSION) {
+            return CardOperationResult.fail("Cần kết nối và nhận diện applet hiện hành trước khi đọc ảnh");
+        }
+        ResponseAPDU info = transmitPhotoInfo();
+        if (!validInfo(info)) {
+            return CardOperationResult.fail("PHOTO_INFO sai schema hoặc độ dài");
+        }
+        if (info.getData()[6] == 0) {
+            photoAbsent = true;
+            return CardOperationResult.fail("Thẻ chưa có ảnh");
+        }
+        int total = (info.getData()[4] & 255) << 8 | info.getData()[5] & 255;
         CardOperationResult verified = pinCheck.verify(pin);
         if (!verified.ok()) {
             return CardOperationResult.fail("đọc ảnh không chạy — VERIFY: " + verified.text());
         }
-        byte[] image = new byte[PhotoImage.LENGTH];
-        int offset = 0;
-        int chunks = 0;
-        while (offset < PhotoImage.LENGTH) {
-            int length = PhotoImage.chunkLength(offset);
-            ResponseAPDU chunk = transmitReadChunk(offset, length);
-            if (chunk.getSW() != Sw.OK) {
-                photoAbsent = offset == 0 && chunk.getSW() == Sw.CONDITIONS_NOT_SATISFIED;
-                return CardOperationResult.fail(String.format(
-                        "PHOTO_READ_CHUNK offset=%d Le=%d SW=%04X | %s",
-                        offset, length, chunk.getSW(), photoStatusText(chunk.getSW())));
+        byte[] image = new byte[total];
+        try {
+            int offset = 0;
+            int chunks = 0;
+            while (offset < total) {
+                int length = Math.min(PhotoImage.CHUNK_MAX_LENGTH, total - offset);
+                ResponseAPDU chunk = transmitReadChunk(offset, length);
+                if (chunk.getSW() != Sw.OK) {
+                    photoAbsent = offset == 0 && chunk.getSW() == Sw.CONDITIONS_NOT_SATISFIED;
+                    return CardOperationResult.fail(String.format(
+                            "PHOTO_READ_CHUNK offset=%d Le=%d SW=%04X | %s",
+                            offset, length, chunk.getSW(), photoStatusText(chunk.getSW())));
+                }
+                byte[] data = chunk.getData();
+                if (data.length != length) {
+                    return CardOperationResult.fail(String.format(
+                            "PHOTO_READ_CHUNK offset=%d trả %d byte, cần đúng %d",
+                            offset, data.length, length));
+                }
+                System.arraycopy(data, 0, image, offset, data.length);
+                offset += data.length;
+                chunks++;
             }
-            byte[] data = chunk.getData();
-            if (data.length == 0 || data.length > length) {
-                return CardOperationResult.fail(String.format(
-                        "PHOTO_READ_CHUNK offset=%d trả %d byte, vượt Le=%d",
-                        offset, data.length, length));
+            if (!PhotoImage.validJpeg(image)) {
+                return CardOperationResult.fail("Ảnh đọc lại không phải JPEG 180 × 240 hợp lệ");
             }
-            System.arraycopy(data, 0, image, offset, data.length);
-            offset += data.length;
-            chunks++;
+            lastPhoto = new PhotoData(image, PhotoImage.FORMAT_JPEG);
+            return CardOperationResult.ok(String.format(
+                    "VERIFY SW=9000 (quyền tiêu thụ khi hết chuỗi) | PHOTO_READ_CHUNK x%d"
+                            + " tổng=%d byte SW=9000 | sha256 đọc lại=%s",
+                    chunks, offset, PhotoImage.fingerprint(image)));
+        } finally {
+            Arrays.fill(image, (byte) 0);
         }
-        lastPhoto = image;
-        return CardOperationResult.ok(String.format(
-                "VERIFY SW=9000 (quyền tiêu thụ khi hết chuỗi) | PHOTO_READ_CHUNK x%d"
-                        + " tổng=%d byte SW=9000 | sha256 đọc lại=%s",
-                chunks, offset, PhotoImage.fingerprint(image)));
     }
 
     byte[] lastPhoto() {
+        PhotoData current = lastPhoto;
+        return current == null ? null : current.bytes();
+    }
+
+    PhotoData lastPhotoData() {
         return lastPhoto;
     }
 
