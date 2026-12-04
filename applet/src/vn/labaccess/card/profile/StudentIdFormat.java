@@ -1,8 +1,11 @@
-package vn.labaccess.card;
+package vn.labaccess.card.profile;
+
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.ISOException;
 
-final class StudentIdFormat {
+public final class StudentIdFormat {
 
     static final short MIN_LENGTH = (short) 8;
     static final short MAX_LENGTH = (short) 10;
@@ -17,11 +20,11 @@ final class StudentIdFormat {
     private StudentIdFormat() {
     }
 
-    static short length(byte[] buffer, short offset) {
+    public static short length(byte[] buffer, short offset) {
         return (short) (buffer[offset] & UNSIGNED_BYTE_MASK);
     }
 
-    static void requireValid(byte[] buffer, short offset, short length) {
+    public static void requireValid(byte[] buffer, short offset, short length) {
         if (length < MIN_LENGTH || length > MAX_LENGTH) {
             ISOException.throwIt(Sw.WRONG_DATA);
         }

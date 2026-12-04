@@ -91,14 +91,15 @@ final class ProfileEditVerify {
     private static void classCode() {
         check("PE01", "lớp được chuẩn hóa bỏ khoảng trắng và viết hoa",
                 "AT19A".equals(ClassCode.normalize(" at19a ")));
-        check("PE02", "lớp hợp lệ 5–7 ký tự chữ hoặc số không báo lỗi",
-                ClassCode.problem("AT19A") == null && ClassCode.problem("AT19A1B") == null);
-        check("PE03", "lớp ngắn hơn 5 hoặc dài hơn 7 bị từ chối trước Backend",
-                ClassCode.problem("AT19") != null && ClassCode.problem("AT19A1B2C") != null);
+        check("PE02", "lớp hợp lệ 4–7 ký tự chữ hoặc số không báo lỗi",
+                ClassCode.problem("AT19") == null && ClassCode.problem("AT19A") == null
+                        && ClassCode.problem("AT19A1B") == null);
+        check("PE03", "lớp ngắn hơn 4 hoặc dài hơn 7 bị từ chối trước Backend",
+                ClassCode.problem("AT1") != null && ClassCode.problem("AT19A1B2C") != null);
         check("PE04", "thông báo lỗi lớp giữ nguyên câu của màn Đăng ký thẻ",
-                "Lớp phải 5–7 ký tự chữ hoặc số, ví dụ AT19A.".equals(ClassCode.problem("A")));
+                "Lớp phải 4–7 ký tự chữ hoặc số, ví dụ AT19A.".equals(ClassCode.problem("A")));
         check("PE05", "prompt lớp dùng chung một định nghĩa",
-                "5–7 chữ/số, ví dụ AT19A".equals(ClassCode.PROMPT));
+                "4–7 chữ/số, ví dụ AT19A".equals(ClassCode.PROMPT));
     }
 
     private static void payload() {
@@ -123,7 +124,7 @@ final class ProfileEditVerify {
                         && Arrays.equals(Arrays.copyOfRange(payload, 21, 21 + studentId.length),
                                 studentId));
         int nameOffset = 21 + studentId.length;
-        check("PE11", "nameLength là số byte UTF-8 rồi tới name, kế đó có extension lớp/ngành v2",
+        check("PE11", "nameLength là số byte UTF-8 rồi tới name, kế đó có extension lớp/ngành",
                 payload[nameOffset] == (byte) name.length
                         && Arrays.equals(Arrays.copyOfRange(payload, nameOffset + 1,
                                 nameOffset + 1 + name.length), name)
@@ -142,46 +143,43 @@ final class ProfileEditVerify {
     private static void profileCodec() {
         byte[] vector = HexFormat.of().parseHex("0209435432303236303031104e677579e1bb856e2056c4836e20416e05434e5454311743c3b46e67206e6768e1bb87207468c3b46e672074696e");
         ProfileCodec.Parse parsed = ProfileCodec.parse(vector);
-        check("PE35", "vector v2 chung parse đúng mã, tên, lớp và chuyên ngành",
+        check("PE35", "vector chung parse đúng mã, tên, lớp và chuyên ngành",
                 parsed.ok() && parsed.profile().schemaVersion() == 2
                         && "CT2026001".equals(parsed.profile().studentId())
                         && "Nguyễn Văn An".equals(parsed.profile().displayName())
                         && "CNTT1".equals(parsed.profile().classCode())
                         && "Công nghệ thông tin".equals(parsed.profile().major()));
-        check("PE36", "hash plaintext v2 khớp vector SHA-256 chung",
+        check("PE36", "hash plaintext khớp vector SHA-256 chung",
                 "17db24ee2fe1d98a4814c8fba92708fda95eff3e2fe5a3fe0089b7611ccbccd7".equals(
                         ProfileCodec.hashHex("CT2026001", "Nguyễn Văn An", "CNTT1")));
         byte[] legacy = HexFormat.of().parseHex("0109435432303236303031104e677579e1bb856e2056c4836e20416e");
         ProfileCodec.Parse legacyParsed = ProfileCodec.parse(legacy);
-        check("PE37", "schema v1 cũ vẫn parse thành công và không giả định lớp/ngành",
-                legacyParsed.ok() && legacyParsed.profile().schemaVersion() == 1
-                        && legacyParsed.profile().classCode() == null
-                        && legacyParsed.profile().major() == null);
+        check("PE37", "hồ sơ thiếu lớp/ngành bị từ chối", !legacyParsed.ok());
         byte[] legacyExtra = Arrays.copyOf(legacy, legacy.length + 1);
-        check("PE38", "schema v1 có byte thừa vẫn bị từ chối",
+        check("PE38", "hồ sơ cũ có byte thừa vẫn bị từ chối",
                 !ProfileCodec.parse(legacyExtra).ok());
 
         byte[] truncated = Arrays.copyOf(vector, vector.length - 1);
-        check("PE39", "v2 thiếu byte cuối chuyên ngành bị từ chối", !ProfileCodec.parse(truncated).ok());
+        check("PE39", "hồ sơ thiếu byte cuối chuyên ngành bị từ chối", !ProfileCodec.parse(truncated).ok());
         byte[] cutClass = Arrays.copyOf(vector, 30);
-        check("PE40", "v2 bị cắt trước extension lớp/ngành bị từ chối", !ProfileCodec.parse(cutClass).ok());
+        check("PE40", "hồ sơ bị cắt trước extension lớp/ngành bị từ chối", !ProfileCodec.parse(cutClass).ok());
         byte[] badClassLength = vector.clone();
-        badClassLength[28] = 4;
-        check("PE41", "v2 từ chối độ dài lớp ngoài 5–7 byte", !ProfileCodec.parse(badClassLength).ok());
+        badClassLength[28] = 3;
+        check("PE41", "hồ sơ từ chối độ dài lớp ngoài 4–7 byte", !ProfileCodec.parse(badClassLength).ok());
         byte[] badClass = vector.clone();
         badClass[29] = (byte) 'c';
-        check("PE42", "v2 từ chối lớp không chuẩn chữ hoa A-Z hoặc số", !ProfileCodec.parse(badClass).ok());
+        check("PE42", "hồ sơ từ chối lớp không chuẩn chữ hoa A-Z hoặc số", !ProfileCodec.parse(badClass).ok());
         byte[] badMajorUtf8 = vector.clone();
         badMajorUtf8[36] = (byte) 0xFF;
-        check("PE43", "v2 từ chối chuyên ngành UTF-8 lỗi", !ProfileCodec.parse(badMajorUtf8).ok());
+        check("PE43", "hồ sơ từ chối chuyên ngành UTF-8 lỗi", !ProfileCodec.parse(badMajorUtf8).ok());
         byte[] badMajorLength = vector.clone();
         badMajorLength[34] = 0x18;
-        check("PE44", "v2 từ chối độ dài chuyên ngành không khớp response", !ProfileCodec.parse(badMajorLength).ok());
+        check("PE44", "hồ sơ từ chối độ dài chuyên ngành không khớp response", !ProfileCodec.parse(badMajorLength).ok());
         byte[] extra = Arrays.copyOf(vector, vector.length + 1);
-        check("PE45", "v2 từ chối byte thừa sau chuyên ngành", !ProfileCodec.parse(extra).ok());
+        check("PE45", "hồ sơ từ chối byte thừa sau chuyên ngành", !ProfileCodec.parse(extra).ok());
         byte[] badNameUtf8 = vector.clone();
         badNameUtf8[12] = (byte) 0xFF;
-        check("PE46", "v2 vẫn giải mã nghiêm ngặt UTF-8 cho tên", !ProfileCodec.parse(badNameUtf8).ok());
+        check("PE46", "hồ sơ vẫn giải mã nghiêm ngặt UTF-8 cho tên", !ProfileCodec.parse(badNameUtf8).ok());
     }
 
     private static void identity() throws Exception {
@@ -254,33 +252,37 @@ final class ProfileEditVerify {
 
     private static void photoReplace() throws Exception {
         FakeChannel channel = new FakeChannel();
-        CardPhotoCommands commands = new CardPhotoCommands(new CardTransport(channel),
-                pin -> CardOperationResult.ok("VERIFY"), sw -> { });
-        byte[] image = new byte[PhotoImage.LENGTH];
-        for (int index = 0; index < image.length; index++) {
-            image[index] = (byte) index;
-        }
+        CardPhotoCommands commands = photoCommands(channel);
+        byte[] image = vn.labaccess.desktop.ui.photo.PhotoDraft.fromImage(
+                new java.awt.image.BufferedImage(PhotoImage.WIDTH, PhotoImage.HEIGHT,
+                        java.awt.image.BufferedImage.TYPE_INT_RGB));
         CardOperationResult replaced = commands.replacePhoto(image, ADMIN_PIN);
         List<Integer> ins = channel.insSequence();
-        check("PE23", "PHOTO_REPLACE_BEGIN rồi 32 chunk rồi PHOTO_FINISH",
-                replaced.ok() && ins.size() == 34 && ins.get(0) == 0x36 && ins.get(33) == 0x35
-                        && ins.subList(1, 33).stream().allMatch(value -> value == 0x33));
+        int chunks = (image.length + PhotoImage.CHUNK_MAX_LENGTH - 1) / PhotoImage.CHUNK_MAX_LENGTH;
+        check("PE23", "PHOTO_INFO rồi PHOTO_REPLACE_BEGIN rồi chunk JPEG rồi PHOTO_FINISH",
+                replaced.ok() && ins.size() == chunks + 3 && ins.get(0) == 0x37
+                        && ins.get(1) == 0x36 && ins.get(ins.size() - 1) == 0x35
+                        && ins.subList(2, ins.size() - 1).stream().allMatch(value -> value == 0x33));
         check("PE24", "chunk ảnh thay thế vẫn tối đa 128 byte",
-                channel.commands.get(1).getData().length == PhotoImage.CHUNK_MAX_LENGTH);
+                channel.commands.get(2).getData().length == PhotoImage.CHUNK_MAX_LENGTH);
         FakeChannel noPhoto = new FakeChannel();
         noPhoto.rejectIns = 0x36;
         noPhoto.rejectSw = Sw.CONDITIONS_NOT_SATISFIED;
-        CardOperationResult refused = new CardPhotoCommands(new CardTransport(noPhoto),
-                pin -> CardOperationResult.ok("VERIFY"), sw -> { }).replacePhoto(image, ADMIN_PIN);
+        CardOperationResult refused = photoCommands(noPhoto).replacePhoto(image, ADMIN_PIN);
         check("PE25", "thẻ chưa có ảnh bị từ chối kèm hướng dẫn ghi ảnh lần đầu",
                 !refused.ok() && refused.text().contains("chưa có ảnh")
-                        && noPhoto.insSequence().size() == 1);
-        FakeChannel shortImage = new FakeChannel();
-        CardOperationResult rejected = new CardPhotoCommands(new CardTransport(shortImage),
-                pin -> CardOperationResult.ok("VERIFY"), sw -> { })
-                .replacePhoto(new byte[1024], ADMIN_PIN);
-        check("PE26", "ảnh không đủ 4096 byte bị chặn trước khi gửi APDU",
-                !rejected.ok() && shortImage.insSequence().isEmpty());
+                        && noPhoto.insSequence().equals(List.of(0x37, 0x36)));
+        FakeChannel invalidImage = new FakeChannel();
+        CardOperationResult rejected = photoCommands(invalidImage).replacePhoto(new byte[1024], ADMIN_PIN);
+        check("PE26", "dữ liệu không phải JPEG bị chặn trước khi gửi APDU",
+                !rejected.ok() && invalidImage.insSequence().isEmpty());
+    }
+
+    private static CardPhotoCommands photoCommands(FakeChannel channel) {
+        return new CardPhotoCommands(new CardTransport(channel),
+                pin -> CardOperationResult.ok("VERIFY"), sw -> { },
+                () -> new vn.labaccess.desktop.card.CardStatus(2, 1, "F04C4142010101", CARD_ID,
+                        vn.labaccess.desktop.card.CardStatus.StateSource.PUBLIC, -1, -1, false, ""));
     }
 
     private static void pendingState() throws Exception {
@@ -359,7 +361,9 @@ final class ProfileEditVerify {
         public ResponseAPDU transmit(CommandAPDU command) {
             commands.add(command);
             int sw = (command.getINS() & 0xFF) == rejectIns ? rejectSw : Sw.OK;
-            byte[] data = (command.getINS() & 0xFF) == rejectIns ? new byte[0] : response;
+            byte[] data = (command.getINS() & 0xFF) == rejectIns ? new byte[0]
+                    : command.getINS() == 0x37
+                            ? new byte[] {1, 2, (byte) 180, (byte) 240, 0, 1, 1} : response;
             byte[] out = Arrays.copyOf(data, data.length + 2);
             out[data.length] = (byte) ((sw >> 8) & 0xFF);
             out[data.length + 1] = (byte) (sw & 0xFF);

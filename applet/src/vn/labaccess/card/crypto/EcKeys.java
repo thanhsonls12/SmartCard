@@ -1,12 +1,11 @@
-package vn.labaccess.card;
+package vn.labaccess.card.crypto;
 
-import javacard.framework.Util;
 import javacard.security.ECKey;
 import javacard.security.ECPrivateKey;
 import javacard.security.ECPublicKey;
 import javacard.security.KeyPair;
 
-final class EcKeys {
+public final class EcKeys {
 
     static final short PUBLIC_KEY_LENGTH = (short) 65;
 
@@ -54,7 +53,7 @@ final class EcKeys {
 
     private final KeyPair pair;
 
-    EcKeys() {
+    public EcKeys() {
         pair = new KeyPair(KeyPair.ALG_EC_FP, LENGTH_EC_FP_256);
         applyDomainParameters((ECKey) pair.getPublic());
         applyDomainParameters((ECKey) pair.getPrivate());
@@ -68,20 +67,20 @@ final class EcKeys {
         key.setR(P256_R, (short) 0, (short) P256_R.length);
     }
 
-    void generatePair() {
+    public void generatePair() {
         pair.genKeyPair();
     }
 
-    void clearKeys() {
+    public void clearKeys() {
         pair.getPrivate().clearKey();
         pair.getPublic().clearKey();
     }
 
-    ECPublicKey publicKey() {
+    public ECPublicKey publicKey() {
         return (ECPublicKey) pair.getPublic();
     }
 
-    ECPrivateKey privateKey() {
+    public ECPrivateKey privateKey() {
         return (ECPrivateKey) pair.getPrivate();
     }
 }

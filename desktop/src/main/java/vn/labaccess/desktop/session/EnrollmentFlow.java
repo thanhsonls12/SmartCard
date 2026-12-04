@@ -109,12 +109,11 @@ public final class EnrollmentFlow {
                 throw new StepFailure(Step.CHECK_CARD,
                         "Mã sinh viên nhập không khớp mã đang lưu trên thẻ.", false);
             }
-            if (profile.classCode() != null && !classCode.equals(profile.classCode())) {
+            if (!classCode.equals(profile.classCode())) {
                 throw new StepFailure(Step.CHECK_CARD,
                         "Lớp nhập không khớp lớp đang lưu trên thẻ.", false);
             }
-            if (profile.major() != null
-                    && !profile.major().equals(StudentMajor.fromStudentId(profile.studentId()))) {
+            if (!profile.major().equals(StudentMajor.fromStudentId(profile.studentId()))) {
                 throw new StepFailure(Step.CHECK_CARD,
                         "Chuyên ngành đang lưu trên thẻ không khớp mã sinh viên.", false);
             }

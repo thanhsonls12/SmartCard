@@ -1,22 +1,31 @@
-package vn.labaccess.card;
+package vn.labaccess.card.profile;
+
+import vn.labaccess.card.crypto.ProfileCrypto;
+import vn.labaccess.card.enrollment.Personalization;
+import vn.labaccess.card.pin.AdminPinVerifier;
+import vn.labaccess.card.pin.PinStore;
+import vn.labaccess.card.protocol.ApduChecks;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
+import vn.labaccess.card.state.CardState;
 
 import javacard.framework.APDU;
 import javacard.framework.ISOException;
 import javacard.framework.Util;
 
-final class ProfileHandler {
+public final class ProfileHandler {
 
     private final CardState state;
     private final Personalization personalization;
     private final PinStore pins;
 
-    ProfileHandler(CardState state, Personalization personalization, PinStore pins) {
+    public ProfileHandler(CardState state, Personalization personalization, PinStore pins) {
         this.state = state;
         this.personalization = personalization;
         this.pins = pins;
     }
 
-    void handleGetProfile(APDU apdu, byte[] buffer) {
+    public void handleGetProfile(APDU apdu, byte[] buffer) {
         try {
             ApduChecks.requireZeroP1P2(buffer);
             short expectedLength = (short) (state.profileCiphertextLength()
@@ -43,7 +52,7 @@ final class ProfileHandler {
         }
     }
 
-    void handleUpdateProfile(APDU apdu, byte[] buffer) {
+    public void handleUpdateProfile(APDU apdu, byte[] buffer) {
         byte[] data = state.commandData();
         try {
             ApduChecks.requireZeroP1P2(buffer);
@@ -66,7 +75,7 @@ final class ProfileHandler {
         }
     }
 
-    void handleUpdateIdentity(APDU apdu, byte[] buffer) {
+    public void handleUpdateIdentity(APDU apdu, byte[] buffer) {
         byte[] data = state.commandData();
         try {
             ApduChecks.requireZeroP1P2(buffer);
@@ -90,7 +99,7 @@ final class ProfileHandler {
         }
     }
 
-    void handleSignProfileChallenge(APDU apdu, byte[] buffer) {
+    public void handleSignProfileChallenge(APDU apdu, byte[] buffer) {
         byte[] data = state.commandData();
         try {
             ApduChecks.requireZeroP1P2(buffer);
@@ -119,7 +128,7 @@ final class ProfileHandler {
         }
     }
 
-    void handleGetProfileCryptoMeta(APDU apdu, byte[] buffer) {
+    public void handleGetProfileCryptoMeta(APDU apdu, byte[] buffer) {
         try {
             ApduChecks.requireZeroP1P2(buffer);
             short ne = apdu.setOutgoing();

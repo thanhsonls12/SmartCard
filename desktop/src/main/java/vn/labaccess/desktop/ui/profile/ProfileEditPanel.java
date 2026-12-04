@@ -43,6 +43,7 @@ import vn.labaccess.desktop.ui.photo.PhotoDraftPicker;
 
 public final class ProfileEditPanel {
 
+    private final CardGateway gateway;
     private final EnrollmentRunner runner;
     private final ProfileUpdateFlow flow;
     private final Consumer<String> log;
@@ -80,10 +81,12 @@ public final class ProfileEditPanel {
 
     public ProfileEditPanel(CardGateway gateway, BackendClient backend, EnrollmentRunner runner,
             Consumer<String> log) {
+        this.gateway = gateway;
         this.runner = runner;
         this.log = log;
         this.flow = new ProfileUpdateFlow(gateway, backend);
         this.picker = new PhotoDraftPicker(log, this::refreshActions);
+        this.picker.setSessionEpoch(gateway::connectionEpoch);
 
         fieldName.setPromptText("Họ tên in trên thẻ, tối đa "
                 + PersonalizeRequest.DISPLAY_NAME_MAX_LENGTH + " byte UTF-8");
@@ -301,14 +304,23 @@ public final class ProfileEditPanel {
         if (!pinsUsable(adminPin, studentPin)) {
             return;
         }
+        long submittedRevision = picker.revision();
+        long submittedEpoch = gateway.connectionEpoch();
         byte[] image = picker.draftBytes();
         runner.run("PHOTO replace", PinOperation.of(
                 () -> flow.replacePhoto(image, adminPin, studentPin), adminPin, studentPin), result -> {
+            if (submittedRevision != picker.revision() || submittedEpoch != gateway.connectionEpoch()) {
+                return;
+            }
             showResult(result);
             if (result.state() == ProfileUpdateFlow.State.DONE) {
                 picker.setLabel("Ảnh đã thay: sha256 " + PhotoImage.fingerprint(image));
             }
-        }, failure -> showFailure("PHOTO replace", failure));
+        }, failure -> {
+            if (submittedRevision == picker.revision() && submittedEpoch == gateway.connectionEpoch()) {
+                showFailure("PHOTO replace", failure);
+            }
+        });
     }
 
     private void reopen() {
@@ -488,7 +500,7 @@ public final class ProfileEditPanel {
         UiLabels.show(btnReplaceStale, stale);
         UiLabels.show(btnReplaceLegacy, legacy);
         btnSave.setDisable(!enabled || legacy);
-        btnReplace.setDisable(!enabled || legacy);
+        btnReplace.setDisable(!enabled || legacy || picker.isProcessing());
         btnReopen.setDisable(!enabled);
         btnReplaceStale.setDisable(!enabled);
         btnReplaceLegacy.setDisable(!enabled || !legacy);

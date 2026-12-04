@@ -1,8 +1,12 @@
-package vn.labaccess.card;
+package vn.labaccess.card.profile;
+
+import vn.labaccess.card.crypto.ProfileCrypto;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.ISOException;
 
-final class UpdateIdentityPayload {
+public final class UpdateIdentityPayload {
 
     private static final short UNSIGNED_BYTE_MASK = (short) 0x00FF;
 
@@ -26,9 +30,7 @@ final class UpdateIdentityPayload {
         if (extensionOffset > lc) {
             ISOException.throwIt(Sw.WRONG_LENGTH);
         }
-        if (extensionOffset < lc) {
-            ProfileExtension.requireValid(data, extensionOffset, lc);
-        }
+        ProfileExtension.requireValid(data, extensionOffset, lc);
         StudentIdFormat.requireValid(data, Protocol.UPDATE_IDENTITY_OFFSET_STUDENT_ID,
                 studentIdLength);
         Utf8Format.requireValid(data, (short) (nameLengthOffset + 1), nameLength);
@@ -36,11 +38,11 @@ final class UpdateIdentityPayload {
         return nameLength;
     }
 
-    static short studentIdLength(byte[] data) {
+    public static short studentIdLength(byte[] data) {
         return StudentIdFormat.length(data, Protocol.UPDATE_IDENTITY_OFFSET_STUDENT_ID_LENGTH);
     }
 
-    static short nameOffset(byte[] data) {
+    public static short nameOffset(byte[] data) {
         return (short) (nameLengthOffset(data) + 1);
     }
 

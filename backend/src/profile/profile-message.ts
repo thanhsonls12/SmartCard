@@ -6,7 +6,6 @@ export const PROFILE_HASH_BYTES = 32;
 export const PROFILE_MESSAGE_BYTES = 124;
 export const EXPECTED_VERSION_BYTES = 12;
 export const PROFILE_SCHEMA_VERSION = 0x02;
-export const LEGACY_PROFILE_SCHEMA_VERSION = 0x01;
 
 const DOMAIN_BYTES = Buffer.from(PROFILE_DOMAIN, 'ascii');
 const LENGTH_FIELD_MAX = 0xff;
@@ -19,12 +18,9 @@ export interface ProfileMessageFields {
   profileHash: Buffer;
 }
 
-export interface LegacyProfilePlaintextFields {
+export interface ProfilePlaintextFields {
   studentId: string;
   displayName: string;
-}
-
-export interface ProfilePlaintextFields extends LegacyProfilePlaintextFields {
   classCode: string;
 }
 
@@ -50,7 +46,7 @@ export function buildProfileMessage({ cardId, publicKeyHash, nonce, profileHash 
   return Buffer.concat([DOMAIN_BYTES, cardId, publicKeyHash, nonce, profileHash]);
 }
 
-export function buildLegacyProfilePlaintext({ studentId, displayName }: LegacyProfilePlaintextFields): Buffer {
+export function buildProfilePlaintext({ studentId, displayName, classCode }: ProfilePlaintextFields): Buffer {
   const normalizedStudentId = studentId.toUpperCase();
   if (INVALID_ASCII_IDENTIFIER_CHARACTER.test(normalizedStudentId)) {
     throw new RangeError('studentId must contain ASCII letters and digits');
@@ -60,25 +56,16 @@ export function buildLegacyProfilePlaintext({ studentId, displayName }: LegacyPr
   const nameBytes = Buffer.from(displayName, 'utf8');
   const nameLength = requireLengthField(nameBytes, 'displayName');
 
+  if (classCode.length < 4 || classCode.length > 7 || INVALID_ASCII_IDENTIFIER_CHARACTER.test(classCode)) {
+    throw new RangeError('classCode must be 4..7 uppercase ASCII letters and digits');
+  }
+  const classBytes = Buffer.from(classCode, 'ascii');
+  const majorBytes = Buffer.from(majorFromStudentId(studentId) ?? '', 'utf8');
   return Buffer.concat([
-    Buffer.from([LEGACY_PROFILE_SCHEMA_VERSION, studentIdLength]),
+    Buffer.from([PROFILE_SCHEMA_VERSION, studentIdLength]),
     studentIdBytes,
     Buffer.from([nameLength]),
     nameBytes,
-  ]);
-}
-
-export function buildProfilePlaintext({ studentId, displayName, classCode }: ProfilePlaintextFields): Buffer {
-  if (classCode.length < 5 || classCode.length > 7 || INVALID_ASCII_IDENTIFIER_CHARACTER.test(classCode)) {
-    throw new RangeError('classCode must be 5..7 uppercase ASCII letters and digits');
-  }
-  const identity = buildLegacyProfilePlaintext({ studentId, displayName });
-  identity[0] = PROFILE_SCHEMA_VERSION;
-  const classBytes = Buffer.from(classCode, 'ascii');
-  const majorBytes = Buffer.from(majorFromStudentId(studentId) ?? '', 'utf8');
-
-  return Buffer.concat([
-    identity,
     Buffer.from([classBytes.length]),
     classBytes,
     Buffer.from([majorBytes.length]),

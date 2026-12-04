@@ -1,4 +1,7 @@
-package vn.labaccess.card;
+package vn.labaccess.card.profile;
+
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.ISOException;
 

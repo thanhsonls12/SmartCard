@@ -17,6 +17,13 @@ final class CardPersonalizationCommands {
     private final IntConsumer responseStatus;
     private final IdentifyCard identify;
     private final Supplier<CardStatus> status;
+    private byte[] writtenPlaintext;
+
+    byte[] takeWrittenPlaintext() {
+        byte[] value = writtenPlaintext;
+        writtenPlaintext = null;
+        return value;
+    }
 
     CardPersonalizationCommands(CardTransport transport, IntConsumer responseStatus,
             IdentifyCard identify, Supplier<CardStatus> status) {
@@ -32,25 +39,27 @@ final class CardPersonalizationCommands {
     }
 
     CardOperationResult personalize(char[] adminPin, String cardIdHex, String studentId,
-            char[] studentPin, String displayName) throws CardException {
-        return personalize(adminPin, cardIdHex, studentId, studentPin, displayName, null);
-    }
-
-    CardOperationResult personalize(char[] adminPin, String cardIdHex, String studentId,
             char[] studentPin, String displayName, String classCode) throws CardException {
         transport.requireConnected();
 
-        String problem = classCode == null
-                ? PersonalizeRequest.problem(adminPin, cardIdHex, studentId, studentPin, displayName)
-                : PersonalizeRequest.problem(adminPin, cardIdHex, studentId, studentPin, displayName, classCode);
+        String problem = PersonalizeRequest.problem(adminPin, cardIdHex, studentId, studentPin,
+                displayName, classCode);
         if (problem != null) {
             return CardOperationResult.fail("PERSONALIZE: " + problem + " | không gửi APDU");
         }
 
         String expectedCardId = cardIdHex.strip().toUpperCase();
-        byte[] data = classCode == null
-                ? PersonalizeRequest.payload(adminPin, cardIdHex, studentId, studentPin, displayName)
-                : PersonalizeRequest.payload(adminPin, cardIdHex, studentId, studentPin, displayName, classCode);
+        byte[] data = PersonalizeRequest.payload(adminPin, cardIdHex, studentId, studentPin,
+                displayName, classCode);
+        if (CryptoInspectionCommands.enabled()) {
+            int studentIdLength = data[17] & 0xFF;
+            int nameOffset = 18 + studentIdLength + PersonalizeRequest.STUDENT_PIN_LENGTH;
+            writtenPlaintext = new byte[2 + studentIdLength + data.length - nameOffset];
+            writtenPlaintext[0] = 2;
+            writtenPlaintext[1] = (byte) studentIdLength;
+            System.arraycopy(data, 18, writtenPlaintext, 2, studentIdLength);
+            System.arraycopy(data, nameOffset, writtenPlaintext, 2 + studentIdLength, data.length - nameOffset);
+        }
         int lc = data.length;
         ResponseAPDU response;
         try {

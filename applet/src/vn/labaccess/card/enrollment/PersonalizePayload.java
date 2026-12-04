@@ -1,4 +1,10 @@
-package vn.labaccess.card;
+package vn.labaccess.card.enrollment;
+
+import vn.labaccess.card.pin.PinFormat;
+import vn.labaccess.card.profile.ProfileExtension;
+import vn.labaccess.card.profile.StudentIdFormat;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.ISOException;
 
@@ -55,9 +61,7 @@ final class PersonalizePayload {
         if (totalLength(buffer) > lc) {
             ISOException.throwIt(Sw.WRONG_LENGTH);
         }
-        if (totalLength(buffer) < lc) {
-            ProfileExtension.requireValid(buffer, totalLength(buffer), lc);
-        }
+        ProfileExtension.requireValid(buffer, totalLength(buffer), lc);
     }
 
     static void validateFormat(byte[] buffer) {

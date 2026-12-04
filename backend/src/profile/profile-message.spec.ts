@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { buildLegacyProfilePlaintext, buildProfileMessage, buildProfilePlaintext, PROFILE_MESSAGE_BYTES } from './profile-message.js';
+import { buildProfileMessage, buildProfilePlaintext, PROFILE_MESSAGE_BYTES } from './profile-message.js';
 
 const CARD_ID_HEX = 'a1b2c3d41122ef07';
 const PUBLIC_KEY_HASH_HEX = 'aa'.repeat(32);
@@ -38,7 +38,7 @@ describe('buildProfileMessage', () => {
   });
 
   it('ends with the sha256 of the profile plaintext', () => {
-    const plaintext = buildLegacyProfilePlaintext({ studentId: 'SV2024001', displayName: 'Nguyễn Văn Bình' });
+    const plaintext = buildProfilePlaintext({ studentId: 'SV2024001', displayName: 'Nguyễn Văn Bình', classCode: 'CNTT1' });
     const message = buildProfileMessage({
       ...messageFields(),
       profileHash: createHash('sha256').update(plaintext).digest(),
@@ -68,45 +68,46 @@ describe('buildProfileMessage', () => {
   });
 });
 
-describe('buildLegacyProfilePlaintext', () => {
+describe('buildProfilePlaintext', () => {
   it('writes schema version, length-prefixed studentId, length-prefixed name', () => {
-    const plaintext = buildLegacyProfilePlaintext({ studentId: 'SV2024001', displayName: 'Le Van A' });
+    const plaintext = buildProfilePlaintext({ studentId: 'SV2024001', displayName: 'Le Van A', classCode: 'CNTT1' });
 
     expect(plaintext.toString('hex')).toBe(
-      '01' + '09' + Buffer.from('SV2024001', 'ascii').toString('hex') + '08' + Buffer.from('Le Van A', 'ascii').toString('hex'),
+      '02' + '09' + Buffer.from('SV2024001', 'ascii').toString('hex') + '08' + Buffer.from('Le Van A', 'ascii').toString('hex')
+      + '05' + Buffer.from('CNTT1', 'ascii').toString('hex') + '00',
     );
   });
 
   it('measures the name length in UTF-8 bytes rather than characters', () => {
     const displayName = 'Nguyễn Văn Bình';
-    const plaintext = buildLegacyProfilePlaintext({ studentId: 'SV2024001', displayName });
+    const plaintext = buildProfilePlaintext({ studentId: 'SV2024001', displayName, classCode: 'CNTT1' });
     const nameLengthOffset = 2 + 9;
 
     expect(Buffer.byteLength(displayName, 'utf8')).toBe(19);
     expect(plaintext.readUInt8(nameLengthOffset)).toBe(19);
-    expect(plaintext.subarray(nameLengthOffset + 1)).toEqual(Buffer.from(displayName, 'utf8'));
+    expect(plaintext.subarray(nameLengthOffset + 1, nameLengthOffset + 1 + 19)).toEqual(Buffer.from(displayName, 'utf8'));
   });
 
   it('writes the studentId in uppercase ascii', () => {
-    const plaintext = buildLegacyProfilePlaintext({ studentId: 'sv2024001', displayName: 'Le Van A' });
+    const plaintext = buildProfilePlaintext({ studentId: 'sv2024001', displayName: 'Le Van A', classCode: 'CNTT1' });
 
     expect(plaintext.subarray(2, 11).toString('ascii')).toBe('SV2024001');
   });
 
   it('rejects an empty studentId', () => {
-    expect(() => buildLegacyProfilePlaintext({ studentId: '', displayName: 'Le Van A' })).toThrow(RangeError);
+    expect(() => buildProfilePlaintext({ studentId: '', displayName: 'Le Van A', classCode: 'CNTT1' })).toThrow(RangeError);
   });
 
   it('rejects an empty name', () => {
-    expect(() => buildLegacyProfilePlaintext({ studentId: 'SV2024001', displayName: '' })).toThrow(RangeError);
+    expect(() => buildProfilePlaintext({ studentId: 'SV2024001', displayName: '', classCode: 'CNTT1' })).toThrow(RangeError);
   });
 
   it('rejects a name longer than one length byte', () => {
-    expect(() => buildLegacyProfilePlaintext({ studentId: 'SV2024001', displayName: 'a'.repeat(256) })).toThrow(RangeError);
+    expect(() => buildProfilePlaintext({ studentId: 'SV2024001', displayName: 'a'.repeat(256), classCode: 'CNTT1' })).toThrow(RangeError);
   });
 });
 
-describe('buildProfilePlaintext v2', () => {
+describe('buildProfilePlaintext complete fields', () => {
   it('matches the shared canonical CT2026001 vector and hash', () => {
     const plaintext = buildProfilePlaintext({
       studentId: 'CT2026001',

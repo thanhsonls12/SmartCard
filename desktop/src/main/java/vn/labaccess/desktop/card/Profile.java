@@ -10,15 +10,9 @@ public record Profile(int schemaVersion, String studentId, String displayName, i
 
     static final int FINGERPRINT_BYTES = 4;
 
-    public Profile(int schemaVersion, String studentId, String displayName, int displayNameBytes) {
-        this(schemaVersion, studentId, displayName, displayNameBytes, null, null);
-    }
-
     public int wireLength() {
-        int length = 3 + studentId.length() + displayNameBytes;
-        return schemaVersion == ProfileCodec.SCHEMA_VERSION
-                ? length + 2 + classCode.length() + major.getBytes(StandardCharsets.UTF_8).length
-                : length;
+        return 5 + studentId.length() + displayNameBytes
+                + classCode.length() + major.getBytes(StandardCharsets.UTF_8).length;
     }
 
     public int displayNameCodePoints() {

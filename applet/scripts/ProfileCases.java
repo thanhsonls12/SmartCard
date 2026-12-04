@@ -18,7 +18,7 @@ import javax.smartcardio.CardChannel;
 import javax.smartcardio.CommandAPDU;
 import javax.smartcardio.ResponseAPDU;
 
-public final class ProfileV2Cases {
+public final class ProfileCases {
 
     private static final int SW_OK = 0x9000;
     private static final int SW_LENGTH = 0x6700;
@@ -38,7 +38,7 @@ public final class ProfileV2Cases {
         void run() throws Exception;
     }
 
-    private ProfileV2Cases(CardChannel channel, byte[] adminPin, byte[] studentPin) {
+    private ProfileCases(CardChannel channel, byte[] adminPin, byte[] studentPin) {
         this.channel = channel;
         this.adminPin = adminPin;
         this.studentPin = studentPin;
@@ -46,17 +46,18 @@ public final class ProfileV2Cases {
 
     public static int run(CardChannel channel, byte[] adminPin, byte[] studentPin,
             FreshInstance fresh) throws Exception {
-        ProfileV2Cases cases = new ProfileV2Cases(channel, adminPin, studentPin);
+        ProfileCases cases = new ProfileCases(channel, adminPin, studentPin);
         cases.invalidPersonalizationDoesNotIssueCard();
-        cases.legacyUpgradesAndPreservesFields();
+        cases.updatesAndPreservesFields();
         fresh.run();
         cases.personalizationRoundTripsMaximumExtension();
-        System.out.println("PROFILE-V2 checks=" + cases.checks + " failed=0");
+        System.out.println("PROFILE checks=" + cases.checks + " failed=0");
         return 0;
     }
 
     private void invalidPersonalizationDoesNotIssueCard() throws Exception {
         byte[] base = personalizePayload("CT2026001", "Sinh viên thử", new byte[0]);
+        expect("personalize-missing-class", 0x30, base.clone(), SW_LENGTH, 256);
         for (InvalidExtension invalid : invalidExtensions()) {
             expect("personalize-invalid-" + invalid.label(), 0x30, concat(base, invalid.bytes()),
                     invalid.sw(), 256);
@@ -69,30 +70,17 @@ public final class ProfileV2Cases {
         Arrays.fill(base, (byte) 0);
     }
 
-    private void legacyUpgradesAndPreservesFields() throws Exception {
-        expect("legacy-personalize", 0x30,
-                personalizePayload("CT2026001", "Nguyễn Văn Á", new byte[0]), SW_OK, 256);
-        byte[] legacy = plaintext("CT2026001", "Nguyễn Văn Á", null);
-        require(Arrays.equals(profile(), legacy), "legacy-plaintext-roundtrip");
-        require(metadata()[2] == 1, "legacy-metadata-schema");
-        verifySignature(legacy);
-        expect("legacy-identity-keeps-v1", 0x42,
-                identityPayload("AT2026002", "Lê Bình", new byte[0]), SW_OK, 0);
-        require(Arrays.equals(profile(), plaintext("AT2026002", "Lê Bình", null)),
-                "legacy-identity-roundtrip");
-        expect("legacy-rename", 0x41, renamePayload("Tên cũ"), SW_OK, 0);
-        require(Arrays.equals(profile(), plaintext("AT2026002", "Tên cũ", null)),
-                "legacy-rename-roundtrip");
+    private void updatesAndPreservesFields() throws Exception {
         byte[] extension = extension("AT19A", "An toàn thông tin");
-        expect("upgrade-v1-to-v2", 0x42,
-                identityPayload("AT2026003", "Trần Hải 🌟", extension), SW_OK, 0);
+        expect("personalize-complete", 0x30,
+                personalizePayload("AT2026003", "Trần Hải 🌟", extension), SW_OK, 256);
         byte[] upgraded = plaintext("AT2026003", "Trần Hải 🌟", extension);
-        require(Arrays.equals(profile(), upgraded), "v2-unicode-roundtrip");
-        require(metadata()[2] == 2, "v2-metadata-schema");
+        require(Arrays.equals(profile(), upgraded), "unicode-roundtrip");
+        require(metadata()[2] == 2, "metadata-schema");
         verifySignature(upgraded);
         byte[] before = metadata();
-        expect("v2-rejects-legacy-identity", 0x42,
-                identityPayload("CT2026004", "Field loss", new byte[0]), SW_CONDITIONS, 0);
+        expect("rejects-incomplete-identity", 0x42,
+                identityPayload("CT2026004", "Field loss", new byte[0]), SW_LENGTH, 0);
         unchanged(upgraded, before);
         for (InvalidExtension invalid : invalidExtensions()) {
             before = metadata();
@@ -104,16 +92,16 @@ public final class ProfileV2Cases {
         expect("rename-grows-to-96-utf8-bytes", 0x41, renamePayload(longName), SW_OK, 0);
         byte[] renamed = plaintext("AT2026003", longName, extension);
         require(Arrays.equals(profile(), renamed), "rename-growing-preserves-extension");
-        require(metadata()[2] == 2, "rename-keeps-schema-v2");
+        require(metadata()[2] == 2, "rename-keeps-schema");
         verifySignature(renamed);
         expect("rename-shrinks", 0x41, renamePayload("Ú"), SW_OK, 0);
         require(Arrays.equals(profile(), plaintext("AT2026003", "Ú", extension)),
                 "rename-shrinking-preserves-extension");
         extension = extension("DT20A1B", "Điện tử viễn thông");
-        expect("replace-v2-identity", 0x42,
+        expect("replace-identity", 0x42,
                 identityPayload("DT2026006", "Đỗ Ánh", extension), SW_OK, 0);
         byte[] replaced = plaintext("DT2026006", "Đỗ Ánh", extension);
-        require(Arrays.equals(profile(), replaced), "v2-identity-replaces-all-fields");
+        require(Arrays.equals(profile(), replaced), "identity-replaces-all-fields");
         verifySignature(replaced);
         byte[] emptyMajor = extension("ZZ20A", "");
         expect("empty-major-for-unknown-prefix", 0x42,
@@ -130,14 +118,14 @@ public final class ProfileV2Cases {
         require(canonical.length == 58 && Arrays.equals(canonical,
                 hex("0209435432303236303031104e677579e1bb856e2056c4836e20416e05434e545431"
                         + "1743c3b46e67206e6768e1bb87207468c3b46e672074696e")),
-                "shared-canonical-v2-58-byte-vector");
+                "shared-canonical-58-byte-vector");
         require(Arrays.equals(sha256(canonical),
                 hex("17db24ee2fe1d98a4814c8fba92708fda95eff3e2fe5a3fe0089b7611ccbccd7")),
-                "shared-canonical-v2-sha256");
-        expect("shared-canonical-v2-identity", 0x42,
+                "shared-canonical-sha256");
+        expect("shared-canonical-identity", 0x42,
                 identityPayload("CT2026001", "Nguyễn Văn An",
                         extension("CNTT1", "Công nghệ thông tin")), SW_OK, 0);
-        require(Arrays.equals(profile(), canonical), "shared-canonical-v2-card-roundtrip");
+        require(Arrays.equals(profile(), canonical), "shared-canonical-card-roundtrip");
         verifySignature(canonical);
     }
 
@@ -146,12 +134,12 @@ public final class ProfileV2Cases {
         byte[] extension = extension("CT20ABC", "ế".repeat(20) + "😀");
         byte[] payload = personalizePayload("CT20260001", name, extension);
         require(payload.length == 204, "personalize-maximum-204-byte-payload");
-        expect("personalize-maximum-v2", 0x30, payload, SW_OK, 256);
+        expect("personalize-maximum", 0x30, payload, SW_OK, 256);
         byte[] expected = plaintext("CT20260001", name, extension);
-        require(Arrays.equals(profile(), expected), "maximum-v2-roundtrip");
+        require(Arrays.equals(profile(), expected), "maximum-roundtrip");
         byte[] metadata = metadata();
         require(metadata[2] == 2 && ((metadata[3] & 255) * 256 + (metadata[4] & 255)) == expected.length,
-                "maximum-v2-metadata-schema-and-length");
+                "maximum-metadata-schema-and-length");
         verifySignature(expected);
         byte[] replacement = extension("AT20ABC", "é".repeat(32));
         expect("identity-maximum-valid-fields", 0x42,
@@ -211,7 +199,7 @@ public final class ProfileV2Cases {
         byte[] signature = signed.getData();
         int tag = signature.length > 0 ? signature[0] & 255 : -1;
         int contentLength = signature.length > 1 ? signature[1] & 255 : -1;
-        System.out.printf("PROFILE-V2 signature-response commandBytes=%d requestedLe=%d"
+        System.out.printf("PROFILE signature-response commandBytes=%d requestedLe=%d"
                 + " responseBytes=%d derTag=%d derContentLength=%d%n",
                 adminPin.length + nonce.length, SIGNATURE_MAX_LENGTH, signature.length, tag, contentLength);
         require(signature.length >= SIGNATURE_MIN_LENGTH && signature.length <= SIGNATURE_MAX_LENGTH
@@ -235,7 +223,7 @@ public final class ProfileV2Cases {
             changed = Arrays.copyOf(expectedProfile, classLengthOffset);
             changed[0] = 1;
             require(!verify(publicKey, concat(prefix, sha256(changed)), signature),
-                    "signature-rejects-v1-profile-without-extension");
+                    "signature-rejects-incomplete-profile");
         }
     }
 
@@ -246,7 +234,7 @@ public final class ProfileV2Cases {
         try {
             return verifier.verify(signature);
         } catch (java.security.SignatureException exception) {
-            System.out.println("PROFILE-V2 signature-verifier-exception messageBytes="
+            System.out.println("PROFILE signature-verifier-exception messageBytes="
                     + message.length + " signatureBytes=" + signature.length);
             throw exception;
         }
@@ -254,7 +242,7 @@ public final class ProfileV2Cases {
 
     private static void writeSignatureEvidence(byte[] point, byte[] nonce, byte[] plaintext,
             byte[] message, byte[] signature) throws Exception {
-        String evidencePath = System.getenv("LABACCESS_PROFILE_V2_EVIDENCE");
+        String evidencePath = System.getenv("LABACCESS_PROFILE_EVIDENCE");
         if (evidencePath == null || evidencePath.isBlank()) {
             return;
         }
@@ -297,8 +285,7 @@ public final class ProfileV2Cases {
     }
 
     private static byte[] plaintext(String studentId, String name, byte[] extension) {
-        return concat(new byte[] {(byte) (extension == null ? 1 : 2)}, field(ascii(studentId)),
-                field(utf8(name)), extension == null ? new byte[0] : extension);
+        return concat(new byte[] {2}, field(ascii(studentId)), field(utf8(name)), extension);
     }
 
     private static byte[] extension(String classCode, String major) {
@@ -329,7 +316,7 @@ public final class ProfileV2Cases {
 
     private void require(boolean condition, String label) {
         checks++;
-        System.out.println("PROFILE-V2 " + label + " | " + (condition ? "PASS" : "FAIL"));
+        System.out.println("PROFILE " + label + " | " + (condition ? "PASS" : "FAIL"));
         if (!condition) {
             throw new IllegalStateException(label);
         }

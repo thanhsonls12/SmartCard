@@ -25,9 +25,8 @@ public final class ProfileCodec {
         }
     }
 
-    static final int LEGACY_SCHEMA_VERSION = 0x01;
     static final int SCHEMA_VERSION = 0x02;
-    static final int MIN_LENGTH = 5;
+    static final int MIN_LENGTH = 12;
     static final int MAX_LENGTH = 204;
     static final int MAX_STUDENT_ID_LENGTH = 32;
     static final int MAX_DISPLAY_NAME_LENGTH = 96;
@@ -40,11 +39,11 @@ public final class ProfileCodec {
         throw new AssertionError("Không khởi tạo lớp hằng");
     }
 
-    static byte[] plaintext(String studentId, String displayName) {
+    private static byte[] identityFields(String studentId, String displayName) {
         byte[] studentIdBytes = studentId.getBytes(StandardCharsets.US_ASCII);
         byte[] nameBytes = displayName.getBytes(StandardCharsets.UTF_8);
         byte[] plaintext = new byte[OFFSET_STUDENT_ID + studentIdBytes.length + 1 + nameBytes.length];
-        plaintext[OFFSET_SCHEMA_VERSION] = (byte) LEGACY_SCHEMA_VERSION;
+        plaintext[OFFSET_SCHEMA_VERSION] = (byte) SCHEMA_VERSION;
         plaintext[OFFSET_STUDENT_ID_LENGTH] = (byte) studentIdBytes.length;
         System.arraycopy(studentIdBytes, 0, plaintext, OFFSET_STUDENT_ID, studentIdBytes.length);
         int nameLengthOffset = OFFSET_STUDENT_ID + studentIdBytes.length;
@@ -70,16 +69,11 @@ public final class ProfileCodec {
     }
 
     static byte[] plaintext(String studentId, String displayName, String classCode) {
-        byte[] legacy = plaintext(studentId, displayName);
+        byte[] identity = identityFields(studentId, displayName);
         byte[] extension = extension(studentId, classCode);
-        byte[] plaintext = Arrays.copyOf(legacy, legacy.length + extension.length);
-        plaintext[OFFSET_SCHEMA_VERSION] = (byte) SCHEMA_VERSION;
-        System.arraycopy(extension, 0, plaintext, legacy.length, extension.length);
+        byte[] plaintext = Arrays.copyOf(identity, identity.length + extension.length);
+        System.arraycopy(extension, 0, plaintext, identity.length, extension.length);
         return plaintext;
-    }
-
-    public static String hashHex(String studentId, String displayName) {
-        return hash(plaintext(studentId, displayName));
     }
 
     public static String hashHex(String studentId, String displayName, String classCode) {
@@ -87,14 +81,10 @@ public final class ProfileCodec {
     }
 
     public static String hashHex(Profile profile) {
-        if (profile.schemaVersion() == LEGACY_SCHEMA_VERSION) {
-            return hashHex(profile.studentId(), profile.displayName());
-        }
-        byte[] base = plaintext(profile.studentId(), profile.displayName());
+        byte[] base = identityFields(profile.studentId(), profile.displayName());
         byte[] classBytes = profile.classCode().getBytes(StandardCharsets.US_ASCII);
         byte[] majorBytes = profile.major().getBytes(StandardCharsets.UTF_8);
         byte[] data = Arrays.copyOf(base, base.length + 2 + classBytes.length + majorBytes.length);
-        data[0] = (byte) SCHEMA_VERSION;
         data[base.length] = (byte) classBytes.length;
         System.arraycopy(classBytes, 0, data, base.length + 1, classBytes.length);
         data[base.length + 1 + classBytes.length] = (byte) majorBytes.length;
@@ -115,8 +105,8 @@ public final class ProfileCodec {
             return Parse.fail("response hồ sơ thiếu dữ liệu hoặc vượt giới hạn " + MAX_LENGTH + " byte");
         }
         int schemaVersion = data[OFFSET_SCHEMA_VERSION] & 0xFF;
-        if (schemaVersion != LEGACY_SCHEMA_VERSION && schemaVersion != SCHEMA_VERSION) {
-            return Parse.fail(String.format("schemaVersion=%02X, chỉ nhận 01 hoặc 02", schemaVersion));
+        if (schemaVersion != SCHEMA_VERSION) {
+            return Parse.fail(String.format("schemaVersion=%02X, chỉ nhận 02", schemaVersion));
         }
         int studentIdLength = data[OFFSET_STUDENT_ID_LENGTH] & 0xFF;
         if (studentIdLength < 1 || studentIdLength > MAX_STUDENT_ID_LENGTH) {
@@ -139,25 +129,20 @@ public final class ProfileCodec {
         if (name == null) {
             return Parse.fail("displayName không phải UTF-8 hợp lệ");
         }
-        if (schemaVersion == LEGACY_SCHEMA_VERSION) {
-            return data.length == endName
-                    ? Parse.ok(new Profile(schemaVersion, studentId, name, nameLength))
-                    : Parse.fail("response thừa byte so với schema v1");
-        }
         return parseExtension(data, endName, studentId, name, nameLength);
     }
 
     private static Parse parseExtension(byte[] data, int offset, String studentId, String name, int nameLength) {
         if (offset >= data.length) {
-            return Parse.fail("schema v2 thiếu lớp và chuyên ngành");
+            return Parse.fail("hồ sơ thiếu lớp và chuyên ngành");
         }
         int classLength = data[offset] & 0xFF;
         int majorLengthOffset = offset + 1 + classLength;
-        if (classLength < 5 || classLength > 7 || majorLengthOffset >= data.length) {
+        if (classLength < 4 || classLength > 7 || majorLengthOffset >= data.length) {
             return Parse.fail("độ dài lớp sai hoặc response bị cắt");
         }
         String classCode = new String(data, offset + 1, classLength, StandardCharsets.US_ASCII);
-        if (!classCode.matches("[A-Z0-9]{5,7}")) {
+        if (!classCode.matches("[A-Z0-9]{4,7}")) {
             return Parse.fail("lớp phải chứa chữ hoa A-Z hoặc số");
         }
         int majorLength = data[majorLengthOffset] & 0xFF;

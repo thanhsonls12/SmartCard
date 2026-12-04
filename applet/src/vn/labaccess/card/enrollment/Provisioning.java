@@ -1,8 +1,11 @@
-package vn.labaccess.card;
+package vn.labaccess.card.enrollment;
+
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.ISOException;
 
-final class Provisioning {
+public final class Provisioning {
 
     static final short ADMIN_PIN_PAYLOAD_LENGTH = (short) 10;
 
@@ -15,7 +18,7 @@ final class Provisioning {
     private Provisioning() {
     }
 
-    static short adminPinOffset(byte[] buffer, short offset, byte length) {
+    public static short adminPinOffset(byte[] buffer, short offset, byte length) {
         short end = (short) (offset + length);
         short cursor = offset;
 

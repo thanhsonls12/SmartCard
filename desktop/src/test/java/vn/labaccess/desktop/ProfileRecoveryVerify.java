@@ -112,7 +112,7 @@ final class ProfileRecoveryVerify {
                             && CLASS_CODE.equals(scenario.replaceBody.path("classCode").asText())
                             && (lostWriteResponse ? CHANGED_VERSION : OLD_VERSION).equals(
                                     scenario.replaceBody.path("expectedVersion").asText()));
-            check("APDU ghi schema v2 gồm lớp và ngành suy ra",
+            check("APDU ghi hồ sơ đầy đủ gồm lớp và ngành suy ra",
                     scenario.card.profile[0] == 2 && ProfileCodec.parse(scenario.card.profile).ok()
                             && CLASS_CODE.equals(ProfileCodec.parse(scenario.card.profile).profile().classCode())
                             && StudentMajor.fromStudentId(STUDENT_ID).equals(
@@ -260,8 +260,12 @@ final class ProfileRecoveryVerify {
             this.version = version;
             byte[] id = studentId.getBytes(StandardCharsets.US_ASCII);
             byte[] name = displayName.getBytes(StandardCharsets.UTF_8);
-            profile = ByteBuffer.allocate(3 + id.length + name.length).put((byte) 1)
-                    .put((byte) id.length).put(id).put((byte) name.length).put(name).array();
+            // A valid current profile still needs the class from the legacy pending request.
+            byte[] classCode = "OLD1".getBytes(StandardCharsets.US_ASCII);
+            byte[] major = StudentMajor.fromStudentId(studentId).getBytes(StandardCharsets.UTF_8);
+            profile = ByteBuffer.allocate(5 + id.length + name.length + classCode.length + major.length)
+                    .put((byte) 2).put((byte) id.length).put(id).put((byte) name.length).put(name)
+                    .put((byte) classCode.length).put(classCode).put((byte) major.length).put(major).array();
         }
 
         @Override
@@ -270,7 +274,7 @@ final class ProfileRecoveryVerify {
                 case 0xA4 -> RecoveryCardFixture.response(new byte[0], Sw.OK);
                 case 0x10 -> RecoveryCardFixture.response(ByteBuffer.allocate(27)
                         .put("LABACCESS".getBytes(StandardCharsets.US_ASCII))
-                        .put((byte) 1).put((byte) RecoveryCardFixture.AID.length)
+                        .put((byte) 2).put((byte) RecoveryCardFixture.AID.length)
                         .put(RecoveryCardFixture.AID).put((byte) 1)
                         .put(HexFormat.of().parseHex(CARD_ID)).array(), Sw.OK);
                 case 0x20 -> RecoveryCardFixture.response(new byte[0], Sw.OK);

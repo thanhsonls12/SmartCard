@@ -1,4 +1,6 @@
-package vn.labaccess.card;
+package vn.labaccess.card.crypto;
+
+import vn.labaccess.card.protocol.Protocol;
 
 import javacard.framework.JCSystem;
 import javacard.framework.Util;
@@ -7,7 +9,7 @@ import javacard.security.ECPublicKey;
 import javacard.security.MessageDigest;
 import javacard.security.Signature;
 
-final class CardSigner {
+public final class CardSigner {
 
     private static final short PUBLIC_POINT_LENGTH = (short) 65;
 
@@ -21,17 +23,17 @@ final class CardSigner {
     private final byte[] signature = JCSystem.makeTransientByteArray(
             Protocol.ENROLLMENT_SIGNATURE_MAX_LENGTH, JCSystem.CLEAR_ON_DESELECT);
 
-    CardSigner(ECPrivateKey privateKey) {
+    public CardSigner(ECPrivateKey privateKey) {
         this.privateKey = privateKey;
         ecdsa = Signature.getInstance(Signature.ALG_ECDSA_SHA_256, false);
         sha256 = MessageDigest.getInstance(MessageDigest.ALG_SHA_256, false);
     }
 
-    byte[] signature() {
+    public byte[] signature() {
         return signature;
     }
 
-    short signEnrollment(byte[] nonce, byte[] cardId, ECPublicKey cardPublicKey) {
+    public short signEnrollment(byte[] nonce, byte[] cardId, ECPublicKey cardPublicKey) {
         hashPublicKey(cardPublicKey);
         Util.arrayCopyNonAtomic(Protocol.ENROLLMENT_DOMAIN, (short) 0, message, (short) 0,
                 Protocol.ENROLLMENT_DOMAIN_LENGTH);
@@ -45,7 +47,7 @@ final class CardSigner {
         return sign(Protocol.ENROLLMENT_MESSAGE_LENGTH);
     }
 
-    short signProfile(byte[] nonce, short nonceOffset, byte[] cardId, ECPublicKey cardPublicKey,
+    public short signProfile(byte[] nonce, short nonceOffset, byte[] cardId, ECPublicKey cardPublicKey,
             byte[] plaintext, short plaintextLength) {
         hashPublicKey(cardPublicKey);
         Util.arrayCopyNonAtomic(Protocol.PROFILE_DOMAIN, (short) 0, message, (short) 0,

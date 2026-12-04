@@ -1,8 +1,11 @@
-package vn.labaccess.card;
+package vn.labaccess.card.profile;
+
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.ISOException;
 
-final class ProfileExtension {
+public final class ProfileExtension {
 
     private static final short UNSIGNED_BYTE_MASK = (short) 0x00FF;
     private static final byte ASCII_UPPER_A = (byte) 'A';
@@ -11,7 +14,7 @@ final class ProfileExtension {
     private ProfileExtension() {
     }
 
-    static void requireValid(byte[] data, short offset, short totalLength) {
+    public static void requireValid(byte[] data, short offset, short totalLength) {
         if (offset >= totalLength) {
             ISOException.throwIt(Sw.WRONG_LENGTH);
         }

@@ -1,17 +1,23 @@
-package vn.labaccess.card;
+package vn.labaccess.card.enrollment;
+
+import vn.labaccess.card.crypto.CardSigner;
+import vn.labaccess.card.protocol.ApduChecks;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
+import vn.labaccess.card.state.CardState;
 
 import javacard.framework.APDU;
 import javacard.framework.ISO7816;
 import javacard.framework.ISOException;
 
-final class EnrollmentHandler {
+public final class EnrollmentHandler {
     private static final short PUBLIC_KEY_LENGTH = (short) 65;
     private static final byte PUBLIC_POINT_PREFIX = (byte) 0x04;
 
     private EnrollmentHandler() {
     }
 
-    static void handleGetCardPublicKey(APDU apdu, byte[] buffer, CardState state,
+    public static void handleGetCardPublicKey(APDU apdu, byte[] buffer, CardState state,
             Personalization personalization) {
         if (buffer[ISO7816.OFFSET_P1] != Protocol.P1P2_ZERO
                 || buffer[ISO7816.OFFSET_P2] != Protocol.P1P2_ZERO) {
@@ -32,7 +38,7 @@ final class EnrollmentHandler {
         apdu.sendBytes((short) 0, PUBLIC_KEY_LENGTH);
     }
 
-    static void handleSignRegistrationChallenge(APDU apdu, byte[] buffer, CardState state,
+    public static void handleSignRegistrationChallenge(APDU apdu, byte[] buffer, CardState state,
             Personalization personalization) {
         ApduChecks.requireZeroP1P2(buffer);
         short lc = ApduChecks.receiveCommandData(apdu, buffer, state.commandData(),

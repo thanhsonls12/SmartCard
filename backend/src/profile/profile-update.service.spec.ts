@@ -8,7 +8,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { DatabaseService } from '../database/database.service.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { buildLegacyProfilePlaintext, buildProfileMessage, buildProfilePlaintext } from './profile-message.js';
+import { buildProfileMessage, buildProfilePlaintext } from './profile-message.js';
 import { ProfileUpdateService } from './profile-update.service.js';
 
 const CARD_ID = Buffer.from('a1b2c3d41122ef07', 'hex');
@@ -246,6 +246,12 @@ function replaceBody(overrides: Record<string, unknown> = {}) {
     expectedVersion: STALE_VERSION_HEX,
     ...overrides,
   };
+}
+
+function incompleteProfilePlaintext({ studentId, displayName }: { studentId: string; displayName: string }): Buffer {
+  const id = Buffer.from(studentId.toUpperCase(), 'ascii');
+  const name = Buffer.from(displayName, 'utf8');
+  return Buffer.concat([Buffer.from([1, id.length]), id, Buffer.from([name.length]), name]);
 }
 
 describe('ProfileUpdateService pending writes', () => {
@@ -615,10 +621,10 @@ describe('ProfileUpdateService.completeRequest', () => {
     expect(db.student).toMatchObject({ studentId: 'CT2026001', classCode: 'CNTT1' });
   });
 
-  it('answers 422 for a legacy v1 signature without writing', async () => {
+  it('answers 422 for a incomplete profile signature without writing', async () => {
     const operation = pendingRow();
     const db = makeDb({ rows: [operation] });
-    const plaintext = buildLegacyProfilePlaintext(operation);
+    const plaintext = incompleteProfilePlaintext(operation);
 
     await expect(db.service.completeRequest(OPERATION_ID, {
       signature: signPlaintext(operation, plaintext),
@@ -681,7 +687,7 @@ describe('ProfileUpdateService.completeRequest', () => {
     const db = makeDb({ rows: [operation] });
 
     await expect(db.service.completeRequest(OPERATION_ID, {
-      signature: signPlaintext(operation, buildLegacyProfilePlaintext(operation)),
+      signature: signPlaintext(operation, incompleteProfilePlaintext(operation)),
     })).rejects.toBeInstanceOf(ConflictException);
     expect(db.transactionRunner).not.toHaveBeenCalled();
     expect(db.studentUpdate).not.toHaveBeenCalled();

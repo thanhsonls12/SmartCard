@@ -232,8 +232,8 @@ public final class ProfileUpdateFlow {
 
     public Result replaceLegacyPending(String cardId, String classCode, char[] adminPin, char[] studentPin)
             throws CardException {
-        if (classCode == null || !classCode.matches("[A-Z0-9]{5,7}")) {
-            return Result.rejected("Lớp phải gồm 5–7 ký tự chữ hoặc số viết hoa.", "");
+        if (classCode == null || !classCode.matches("[A-Z0-9]{4,7}")) {
+            return Result.rejected("Lớp phải gồm 4–7 ký tự chữ hoặc số viết hoa.", "");
         }
         Step<CardSnapshot> snapshot = readCard(studentPin);
         if (snapshot.failure() != null) {

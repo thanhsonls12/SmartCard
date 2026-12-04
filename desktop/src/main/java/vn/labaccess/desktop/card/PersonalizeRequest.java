@@ -34,7 +34,7 @@ public final class PersonalizeRequest {
     private PersonalizeRequest() {
     }
 
-    public static String problem(char[] adminPin, String cardIdHex, String studentId,
+    private static String identityProblem(char[] adminPin, String cardIdHex, String studentId,
             char[] studentPin, String displayName) {
         if (!PinFormat.isDigits(adminPin, ADMIN_PIN_LENGTH)) {
             return adminPinProblem();
@@ -55,7 +55,7 @@ public final class PersonalizeRequest {
 
     public static String problem(char[] adminPin, String cardIdHex, String studentId,
             char[] studentPin, String displayName, String classCode) {
-        String problem = problem(adminPin, cardIdHex, studentId, studentPin, displayName);
+        String problem = identityProblem(adminPin, cardIdHex, studentId, studentPin, displayName);
         return problem == null ? ClassCode.problem(classCode) : problem;
     }
 
@@ -122,7 +122,7 @@ public final class PersonalizeRequest {
         return null;
     }
 
-    public static byte[] payload(char[] adminPin, String cardIdHex, String studentId,
+    private static byte[] identityPayload(char[] adminPin, String cardIdHex, String studentId,
             char[] studentPin, String displayName) {
         byte[] cardId = HexFormat.of().parseHex(cardIdHex.strip());
         byte[] studentIdBytes = normalizeStudentId(studentId).getBytes(StandardCharsets.US_ASCII);
@@ -153,7 +153,7 @@ public final class PersonalizeRequest {
 
     public static byte[] payload(char[] adminPin, String cardIdHex, String studentId,
             char[] studentPin, String displayName, String classCode) {
-        byte[] base = payload(adminPin, cardIdHex, studentId, studentPin, displayName);
+        byte[] base = identityPayload(adminPin, cardIdHex, studentId, studentPin, displayName);
         byte[] extension = ProfileCodec.extension(studentId, classCode);
         try {
             byte[] out = Arrays.copyOf(base, base.length + extension.length);

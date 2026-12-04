@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 
 const evidencePath = process.argv[2];
-if (!evidencePath) throw new Error('usage: node verify-profile-v2-signatures.js <evidence.jsonl>');
+if (!evidencePath) throw new Error('usage: node verify-profile-signatures.js <evidence.jsonl>');
 const raw = fs.readFileSync(evidencePath, 'utf8').trim();
 if (!raw) throw new Error('signature evidence is empty');
 const pointPrefix = Buffer.from('3059301306072a8648ce3d020106082a8648ce3d030107034200', 'hex');
@@ -13,7 +13,7 @@ const canonicalPlaintext = Buffer.from(
   + '1743c3b46e67206e6768e1bb87207468c3b46e672074696e', 'hex');
 const expectedCardId = Buffer.from('a1b2c3d411223344', 'hex');
 let sawCanonical = false;
-let sawMaximumV2 = false;
+let sawMaximumProfile = false;
 let count = 0;
 for (const [lineIndex, line] of raw.split(/\r?\n/).entries()) {
   if (!line) continue;
@@ -60,9 +60,9 @@ for (const [lineIndex, line] of raw.split(/\r?\n/).entries()) {
     throw new Error(`ECDSA verification failed at line ${lineIndex + 1}`);
   }
   if (plaintext.equals(canonicalPlaintext)) sawCanonical = true;
-  if (plaintext.length === 182 && plaintext[0] === 2) sawMaximumV2 = true;
+  if (plaintext.length === 182 && plaintext[0] === 2) sawMaximumProfile = true;
   count++;
 }
 if (!sawCanonical) throw new Error('canonical 58-byte v2 profile was not signed');
-if (!sawMaximumV2) throw new Error('maximum-length v2 profile was not signed');
-console.log(`PROFILE-V2 Node signatures verified=${count} canonical58=true maximumV2=true`);
+if (!sawMaximumProfile) throw new Error('maximum-length v2 profile was not signed');
+console.log(`PROFILE Node signatures verified=${count} canonical58=true maximumProfile=true`);

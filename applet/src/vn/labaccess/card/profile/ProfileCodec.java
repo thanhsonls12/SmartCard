@@ -1,34 +1,33 @@
-package vn.labaccess.card;
+package vn.labaccess.card.profile;
+
+import vn.labaccess.card.crypto.ProfileCrypto;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
 
 import javacard.framework.ISOException;
 
-final class ProfileCodec {
+public final class ProfileCodec {
 
     private static final short UNSIGNED_BYTE_MASK = 0x00FF;
 
     private ProfileCodec() {
     }
 
-    static short studentIdLength(byte[] plaintext) {
+    public static short studentIdLength(byte[] plaintext) {
         return StudentIdFormat.length(plaintext, Protocol.PROFILE_OFFSET_STUDENT_ID_LENGTH);
     }
 
-    static short extensionOffset(byte[] plaintext) {
+    public static short extensionOffset(byte[] plaintext) {
         short nameLengthOffset = Protocol.profileDisplayNameLengthOffset(studentIdLength(plaintext));
         return (short) (nameLengthOffset + 1 + (plaintext[nameLengthOffset] & UNSIGNED_BYTE_MASK));
     }
 
-    static boolean isV2(byte[] plaintext) {
-        return plaintext[Protocol.PROFILE_OFFSET_SCHEMA_VERSION] == ProfileCrypto.PROFILE_SCHEMA_VERSION_V2;
-    }
-
-    static void requireValid(byte[] plaintext, short plaintextLength) {
+    public static void requireValid(byte[] plaintext, short plaintextLength) {
         if (plaintextLength < Protocol.PROFILE_MIN_LENGTH
                 || plaintextLength > Protocol.PROFILE_MAX_LENGTH) {
             ISOException.throwIt(Sw.INTERNAL_ERROR);
         }
-        if (plaintext[Protocol.PROFILE_OFFSET_SCHEMA_VERSION] != ProfileCrypto.PROFILE_SCHEMA_VERSION
-                && !isV2(plaintext)) {
+        if (plaintext[Protocol.PROFILE_OFFSET_SCHEMA_VERSION] != ProfileCrypto.PROFILE_SCHEMA_VERSION) {
             ISOException.throwIt(Sw.INTERNAL_ERROR);
         }
         short studentIdLength = studentIdLength(plaintext);
@@ -48,13 +47,9 @@ final class ProfileCodec {
         if (extensionOffset > plaintextLength) {
             ISOException.throwIt(Sw.INTERNAL_ERROR);
         }
-        if (isV2(plaintext)) {
-            try {
-                ProfileExtension.requireValid(plaintext, extensionOffset, plaintextLength);
-            } catch (ISOException exception) {
-                ISOException.throwIt(Sw.INTERNAL_ERROR);
-            }
-        } else if (extensionOffset != plaintextLength) {
+        try {
+            ProfileExtension.requireValid(plaintext, extensionOffset, plaintextLength);
+        } catch (ISOException exception) {
             ISOException.throwIt(Sw.INTERNAL_ERROR);
         }
     }

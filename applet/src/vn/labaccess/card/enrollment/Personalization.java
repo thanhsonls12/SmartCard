@@ -1,4 +1,18 @@
-package vn.labaccess.card;
+package vn.labaccess.card.enrollment;
+
+import vn.labaccess.card.crypto.CardSigner;
+import vn.labaccess.card.crypto.EcKeys;
+import vn.labaccess.card.crypto.ProfileCrypto;
+import vn.labaccess.card.photo.PhotoStore;
+import vn.labaccess.card.pin.AdminPinVerifier;
+import vn.labaccess.card.pin.PinStore;
+import vn.labaccess.card.profile.ProfileCodec;
+import vn.labaccess.card.profile.UpdateIdentityPayload;
+import vn.labaccess.card.protocol.ApduChecks;
+import vn.labaccess.card.protocol.Protocol;
+import vn.labaccess.card.protocol.Sw;
+import vn.labaccess.card.state.CardState;
+import vn.labaccess.card.transaction.ReceiptSigner;
 
 import javacard.framework.APDU;
 import javacard.framework.APDUException;
@@ -8,7 +22,7 @@ import javacard.framework.ISOException;
 import javacard.framework.Util;
 import javacard.security.ECPublicKey;
 
-final class Personalization {
+public final class Personalization {
     private static final short PERSONALIZE_EXPECTED_NE = (short) 256;
 
     private final CardState state;
@@ -17,13 +31,13 @@ final class Personalization {
     private ProfileCrypto crypto;
     private EcKeys ecKeys;
 
-    Personalization(CardState state, PinStore pins, PhotoStore photos) {
+    public Personalization(CardState state, PinStore pins, PhotoStore photos) {
         this.state = state;
         this.pins = pins;
         this.photos = photos;
     }
 
-    void handlePersonalize(APDU apdu, byte[] buffer) {
+    public void handlePersonalize(APDU apdu, byte[] buffer) {
         if (buffer[ISO7816.OFFSET_P1] != Protocol.P1P2_ZERO
                 || buffer[ISO7816.OFFSET_P2] != Protocol.P1P2_ZERO) {
             ISOException.throwIt(Sw.WRONG_P1P2);
@@ -124,8 +138,7 @@ final class Personalization {
         short studentIdLength = PersonalizePayload.studentIdLength(buffer);
         short displayNameLength = PersonalizePayload.displayNameLength(buffer);
         short offset = (short) 0;
-        plaintext[offset++] = PersonalizePayload.totalLength(buffer) < lc
-                ? ProfileCrypto.PROFILE_SCHEMA_VERSION_V2 : ProfileCrypto.PROFILE_SCHEMA_VERSION;
+        plaintext[offset++] = ProfileCrypto.PROFILE_SCHEMA_VERSION;
         plaintext[offset++] = (byte) studentIdLength;
         offset = Util.arrayCopyNonAtomic(buffer, PersonalizePayload.OFFSET_STUDENT_ID,
                 plaintext, offset, studentIdLength);
@@ -150,17 +163,17 @@ final class Personalization {
         return ecKeys.publicKey();
     }
 
-    short readProfilePlaintext(byte[] plaintext) {
+    public short readProfilePlaintext(byte[] plaintext) {
         return crypto.decryptStoredRecord(state.profileCiphertext(),
                 state.profileCiphertextLength(), plaintext);
     }
 
-    short readProfileMetadata(byte[] target) {
+    public short readProfileMetadata(byte[] target) {
         return crypto.writeMetadata(state.profileCiphertext(),
                 state.profileCiphertextLength(), state.profilePlaintext(), target);
     }
 
-    void updateDisplayName(byte[] data, short nameOffset, short nameLength, byte[] apduBuffer) {
+    public void updateDisplayName(byte[] data, short nameOffset, short nameLength, byte[] apduBuffer) {
         byte[] plaintext = state.profilePlaintext();
         short storedLength = crypto.decryptStoredRecord(state.profileCiphertext(),
                 state.profileCiphertextLength(), plaintext);
@@ -225,7 +238,7 @@ final class Personalization {
         }
     }
 
-    void updateIdentity(byte[] data, short expectedVersionOffset, short nameLength, short lc,
+    public void updateIdentity(byte[] data, short expectedVersionOffset, short nameLength, short lc,
             byte[] apduBuffer) {
         requireCurrentVersion(data, expectedVersionOffset);
         byte[] plaintext = state.profilePlaintext();
@@ -234,13 +247,8 @@ final class Personalization {
         ProfileCodec.requireValid(plaintext, storedLength);
         short studentIdLength = UpdateIdentityPayload.studentIdLength(data);
         short extensionOffset = (short) (UpdateIdentityPayload.nameOffset(data) + nameLength);
-        boolean hasExtension = extensionOffset < lc;
-        if (!hasExtension && ProfileCodec.isV2(plaintext)) {
-            ISOException.throwIt(Sw.CONDITIONS_NOT_SATISFIED);
-        }
         short offset = (short) 0;
-        plaintext[offset++] = hasExtension
-                ? ProfileCrypto.PROFILE_SCHEMA_VERSION_V2 : ProfileCrypto.PROFILE_SCHEMA_VERSION;
+        plaintext[offset++] = ProfileCrypto.PROFILE_SCHEMA_VERSION;
         plaintext[offset++] = (byte) studentIdLength;
         offset = Util.arrayCopyNonAtomic(data, Protocol.UPDATE_IDENTITY_OFFSET_STUDENT_ID,
                 plaintext, offset, studentIdLength);
@@ -269,7 +277,7 @@ final class Personalization {
         }
     }
 
-    short signProfileChallenge(byte[] data, short nonceOffset) {
+    public short signProfileChallenge(byte[] data, short nonceOffset) {
         byte[] plaintext = state.profilePlaintext();
         short plaintextLength = crypto.decryptStoredRecord(state.profileCiphertext(),
                 state.profileCiphertextLength(), plaintext);
@@ -286,7 +294,7 @@ final class Personalization {
         return length;
     }
 
-    byte[] signature() {
+    public byte[] signature() {
         return state.cardSigner().signature();
     }
 

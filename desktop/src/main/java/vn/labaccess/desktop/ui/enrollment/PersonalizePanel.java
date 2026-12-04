@@ -35,6 +35,7 @@ import vn.labaccess.desktop.backend.BackendClient;
 
 import vn.labaccess.desktop.ui.shared.CardOpRunner;
 import vn.labaccess.desktop.ui.shared.PinOperation;
+import vn.labaccess.desktop.ui.shared.UiDialogs;
 import vn.labaccess.desktop.ui.shared.UiLabels;
 import vn.labaccess.desktop.ui.shared.UiRows;
 
@@ -328,13 +329,11 @@ public final class PersonalizePanel {
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
         confirmation.setTitle("Xác nhận phát hành thẻ");
         confirmation.setHeaderText("Phát hành thẻ với thông tin này?");
-        confirmation.setContentText(String.format(
-                "Mã thẻ: %s%nMã sinh viên: %s%nHọ tên: %s%nLớp: %s%nChuyên ngành: %s%n"
-                        + "Hồ sơ được mã hóa và lưu trên thẻ.",
-                cardId, studentId, displayName, classCode,
-                StudentMajor.fromStudentId(studentId).isEmpty()
+        confirmation.getDialogPane().setContent(UiDialogs.details("Hồ sơ được mã hóa và lưu trên thẻ.",
+                "Mã thẻ", cardId, "Mã sinh viên", studentId, "Họ tên", displayName, "Lớp", classCode,
+                "Chuyên ngành", StudentMajor.fromStudentId(studentId).isEmpty()
                         ? "Chưa xác định" : StudentMajor.fromStudentId(studentId)));
-        return UiLabels.confirm(confirmation, node, "Phát hành thẻ");
+        return UiDialogs.confirm(confirmation, node, "Phát hành thẻ");
     }
 
     private void readPublicKey() {

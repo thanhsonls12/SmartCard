@@ -29,28 +29,19 @@ public final class ProfileRollbackCases {
     public static int run(CardChannel channel, byte[] adminPin, byte[] studentPin,
             boolean identityFault) throws Exception {
         ProfileRollbackCases cases = new ProfileRollbackCases(channel, adminPin, studentPin);
-        cases.v2Rollback(identityFault);
-        System.out.println("PROFILE-ROLLBACK mode=" + (identityFault ? "identity-v2" : "rename-v2")
+        cases.profileRollback(identityFault);
+        System.out.println("PROFILE-ROLLBACK mode=" + (identityFault ? "identity" : "rename")
                 + " checks=" + cases.checks + " failed=0");
         return 0;
     }
 
-    /** Call only with the identity fault CAP on a second fresh, selected instance. */
-    public static int runLegacyUpgrade(CardChannel channel, byte[] adminPin, byte[] studentPin)
-            throws Exception {
-        ProfileRollbackCases cases = new ProfileRollbackCases(channel, adminPin, studentPin);
-        cases.legacyUpgradeRollback();
-        System.out.println("PROFILE-ROLLBACK mode=identity-upgrade checks=" + cases.checks + " failed=0");
-        return 0;
-    }
-
-    private void v2Rollback(boolean identityFault) throws Exception {
+    private void profileRollback(boolean identityFault) throws Exception {
         String originalId = "CT2026001";
         String originalName = "Nguyễn Văn Á";
         byte[] originalExtension = extension("CNTT1", "Công nghệ thông tin");
         byte[] original = plaintext(originalId, originalName, originalExtension);
         personalize(originalId, originalName, originalExtension);
-        require(Arrays.equals(profile(), original), "initial-v2-entire-profile");
+        require(Arrays.equals(profile(), original), "initial-entire-profile");
         byte[] before = metadata();
         requireMetadata(before, original);
 
@@ -75,38 +66,7 @@ public final class ProfileRollbackCases {
                 identityFault ? identityPayload(before, targetId, finalName, targetExtension)
                         : renamePayload(finalName), SW_OK, 0);
         byte[] expected = plaintext(targetId, finalName, targetExtension);
-        require(Arrays.equals(profile(), expected), "success-entire-v2-profile");
-        byte[] after = metadata();
-        requireMetadata(after, expected);
-        requireAdvancedThree(before, after);
-    }
-
-    private void legacyUpgradeRollback() throws Exception {
-        String originalId = "CT2026003";
-        String originalName = "Á".repeat(45);
-        byte[] original = plaintext(originalId, originalName, null);
-        personalize(originalId, originalName, null);
-        require(Arrays.equals(profile(), original), "initial-legacy-entire-profile");
-        byte[] before = metadata();
-        requireMetadata(before, original);
-
-        String targetId = "AT2026004";
-        byte[] targetExtension = extension("AT19A", "An toàn thông tin");
-        String[] names = {"~" + "Á".repeat(45), "~Ú"};
-        for (int attempt = 0; attempt < names.length; attempt++) {
-            byte[] attempted = plaintext(targetId, names[attempt], targetExtension);
-            require(attempt == 0 ? attempted.length > original.length : attempted.length < original.length,
-                    "upgrade-fault-" + attempt + "-changes-record-length");
-            expect("upgrade-fault-" + attempt + "-post-mutation", 0x42,
-                    identityPayload(before, targetId, names[attempt], targetExtension), SW_INTERNAL, 0);
-            unchanged(original, before, "upgrade-fault-" + attempt);
-        }
-
-        String finalName = "Trần Hải 🌟";
-        expect("upgrade-success-retry", 0x42,
-                identityPayload(before, targetId, finalName, targetExtension), SW_OK, 0);
-        byte[] expected = plaintext(targetId, finalName, targetExtension);
-        require(Arrays.equals(profile(), expected), "upgrade-success-entire-v2-profile");
+        require(Arrays.equals(profile(), expected), "success-entire-profile");
         byte[] after = metadata();
         requireMetadata(after, expected);
         requireAdvancedThree(before, after);
@@ -116,7 +76,7 @@ public final class ProfileRollbackCases {
         require(adminPin.length == 8 && studentPin.length == 6, "pin-length-preconditions");
         expect("personalize", 0x30,
                 concat(new byte[] {8}, adminPin, CARD_ID, field(ascii(id)), studentPin,
-                        field(utf8(name)), extension == null ? new byte[0] : extension), SW_OK, 256);
+                        field(utf8(name)), extension), SW_OK, 256);
         ResponseAPDU response = send(0x10, null, 256);
         require(response.getSW() == SW_OK, "personalized-status-command");
         byte[] status = response.getData();
@@ -173,8 +133,8 @@ public final class ProfileRollbackCases {
     }
 
     private static byte[] plaintext(String id, String name, byte[] extension) {
-        return concat(new byte[] {(byte) (extension == null ? 1 : 2)},
-                field(ascii(id)), field(utf8(name)), extension == null ? new byte[0] : extension);
+        return concat(new byte[] {2},
+                field(ascii(id)), field(utf8(name)), extension);
     }
 
     private static byte[] extension(String classCode, String major) {

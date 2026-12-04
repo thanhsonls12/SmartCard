@@ -30,6 +30,7 @@ import vn.labaccess.desktop.session.EnrollmentFlow;
 
 import vn.labaccess.desktop.ui.shared.EnrollmentRunner;
 import vn.labaccess.desktop.ui.shared.PinOperation;
+import vn.labaccess.desktop.ui.shared.UiDialogs;
 import vn.labaccess.desktop.ui.shared.UiLabels;
 import vn.labaccess.desktop.ui.shared.UiRows;
 
@@ -551,7 +552,7 @@ public final class EnrollmentPanel {
         confirmation.setHeaderText("Backend xác nhận thẻ " + cardIdHex + " chưa đăng ký.");
         confirmation.setContentText("Chạy lại từ đầu sẽ tạo yêu cầu đăng ký mới và cần nhập lại"
                 + " Mã sinh viên, PIN sinh viên. Chữ ký của lượt trước không được dùng lại.");
-        return UiLabels.confirm(confirmation, node, "Chạy lại");
+        return UiDialogs.confirm(confirmation, node, "Chạy lại");
     }
 
     private void applyState(String chip, UiLabels.Tone tone, String detail) {

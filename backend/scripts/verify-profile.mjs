@@ -1,5 +1,5 @@
 // Run after `npm run build` and migrations against a disposable local database:
-// TEST_DATABASE_URL=postgresql://.../labaccess_test node scripts/verify-profile-v2.mjs
+// TEST_DATABASE_URL=postgresql://.../labaccess_test node scripts/verify-profile.mjs
 // Inserts isolated fixtures; never deletes application data or prints credentials.
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
@@ -41,9 +41,9 @@ try {
   passed('disposable PostgreSQL identity verified');
   const suffix = randomBytes(8).toString('hex');
   const password = randomBytes(32).toString('base64url');
-  const username = `v2-${suffix}`;
+  const username = `${suffix}`;
   await db.staff.create({
-    data: { staffCode: suffix, username, displayName: 'Profile v2 probe', passwordHash: await hashPassword(password) },
+    data: { staffCode: suffix, username, displayName: 'Profile probe', passwordHash: await hashPassword(password) },
   });
   const login = await request(app.getHttpServer()).post('/staff/auth/login').send({ username, password }).expect(200);
   const auth = `Bearer ${login.body.token}`;
@@ -148,7 +148,7 @@ try {
     console.log(`PROFILE_RESULT ${JSON.stringify({ studentId, major, classCode: stored.classCode, state: operation.state, idempotent: true })}`);
     passed(`${studentId.slice(0, 2)} canonical v2 HTTP completion persists class/major and replays idempotently`);
   }
-  console.log(`PROFILE_V2_PROBE ${checks}/${checks} PASS database=labaccess_test explicit_TEST_DATABASE_URL=true`);
+  console.log(`PROFILE_PROBE ${checks}/${checks} PASS database=labaccess_test explicit_TEST_DATABASE_URL=true`);
 } finally {
   await app.close();
 }
