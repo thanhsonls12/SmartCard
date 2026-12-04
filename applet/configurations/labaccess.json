@@ -1,0 +1,91 @@
+{
+  "inputConfig": {
+    "inputPackages": [
+      {
+        "PackageName": "vn.labaccess.card",
+        "public": false,
+        "baseDir": "../build/classes",
+        "outputDir": "../build/deliverables",
+        "JCA": true,
+        "EXP": false,
+        "applets": [
+          {
+            "ClassAID": "0xF0:0x4C:0x41:0x42:0x01:0x01:0x01",
+            "ClassName": "vn.labaccess.card.LabAccessApplet"
+          }
+        ]
+      },
+      {
+        "PackageName": "vn.labaccess.card.crypto",
+        "public": false,
+        "baseDir": "../build/classes",
+        "outputDir": "../build/deliverables",
+        "JCA": true,
+        "EXP": false
+      },
+      {
+        "PackageName": "vn.labaccess.card.enrollment",
+        "public": false,
+        "baseDir": "../build/classes",
+        "outputDir": "../build/deliverables",
+        "JCA": true,
+        "EXP": false
+      },
+      {
+        "PackageName": "vn.labaccess.card.photo",
+        "public": false,
+        "baseDir": "../build/classes",
+        "outputDir": "../build/deliverables",
+        "JCA": true,
+        "EXP": false
+      },
+      {
+        "PackageName": "vn.labaccess.card.pin",
+        "public": false,
+        "baseDir": "../build/classes",
+        "outputDir": "../build/deliverables",
+        "JCA": true,
+        "EXP": false
+      },
+      {
+        "PackageName": "vn.labaccess.card.profile",
+        "public": false,
+        "baseDir": "../build/classes",
+        "outputDir": "../build/deliverables",
+        "JCA": true,
+        "EXP": false
+      },
+      {
+        "PackageName": "vn.labaccess.card.protocol",
+        "public": false,
+        "baseDir": "../build/classes",
+        "outputDir": "../build/deliverables",
+        "JCA": true,
+        "EXP": false
+      },
+      {
+        "PackageName": "vn.labaccess.card.state",
+        "public": false,
+        "baseDir": "../build/classes",
+        "outputDir": "../build/deliverables",
+        "JCA": true,
+        "EXP": false
+      },
+      {
+        "PackageName": "vn.labaccess.card.transaction",
+        "public": false,
+        "baseDir": "../build/classes",
+        "outputDir": "../build/deliverables",
+        "JCA": true,
+        "EXP": false
+      }
+    ],
+    "outputDir": "../build/deliverables",
+    "CAP_AID": "0xF0:0x4C:0x41:0x42:0x01",
+    "debug": true,
+    "CAP_version": "1.0",
+    "CAP_name": "card",
+    "integer": true,
+    "target": "3.2.0"
+  }
+}
