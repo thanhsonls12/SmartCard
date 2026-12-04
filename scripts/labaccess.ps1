@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('start', 'stop', 'status', 'install', 'build', 'apps', 'reader', 'reader-all', 'reader-staff', 'reader-kiosk', 'reader-insert', 'reader-eject')]
+    [ValidateSet('start', 'stop', 'status', 'install', 'build', 'apps', 'reader', 'reader-all', 'reader-staff', 'reader-kiosk', 'reader-insert', 'reader-eject', 'swagger')]
     [string]$Action = 'start',
     [string]$Root,
     [string]$Eeprom,
@@ -151,6 +151,33 @@ function Start-Backend {
     } catch {
         throw "Database health check failed: $($_.Exception.Message)"
     }
+}
+
+function Start-Swagger {
+    $url = "http://localhost:$BackendPort/docs"
+    $probeUrl = "http://127.0.0.1:$BackendPort/docs"
+    if (Test-Listening $BackendPort) {
+        try {
+            $health = Invoke-RestMethod -Uri "http://127.0.0.1:$BackendPort/health/database" -TimeoutSec 3
+            if ($health.status -ne 'ok' -or $health.provider -ne 'postgresql' -or $health.database -ne 'labaccess') {
+                throw 'The existing service is not the LabAccess Backend connected to database labaccess.'
+            }
+            Write-Host "[OK]   Reusing Backend on port $BackendPort."
+        } catch {
+            throw "Backend port $BackendPort is occupied by a service that did not pass the LabAccess database health check: $($_.Exception.Message)"
+        }
+    } else {
+        $script:node = (Get-Command node.exe -ErrorAction Stop).Source
+        Build-Backend
+        Start-Backend
+    }
+    try {
+        $null = Invoke-WebRequest -Uri $probeUrl -UseBasicParsing -TimeoutSec 10
+    } catch {
+        throw "Swagger UI did not become ready at $url : $($_.Exception.Message)"
+    }
+    Start-Process $url
+    Write-Host "[OK]   Swagger UI: $url"
 }
 
 function Get-ModulePath {
@@ -420,6 +447,7 @@ switch ($Action) {
     }
     'reader-staff' { Start-ReaderClient -App 'StaffApp' }
     'reader-kiosk' { Start-ReaderClient -App 'KioskApp' }
+    'swagger' { Start-Swagger }
     'apps' {
         if (Get-ManagedProcess -Role 'VirtualReaderApp') { throw 'Use Virtual Reader to connect cards.' }
         Resolve-LaunchTools

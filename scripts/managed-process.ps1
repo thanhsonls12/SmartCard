@@ -8,11 +8,20 @@ function Get-ManagedProcess {
     }
     $process = Get-Process -Id $record.Pid -ErrorAction SilentlyContinue
     if (-not $process) { return }
-    try { $null = $process.Handle } catch {
+    try {
+        $null = $process.Handle
+        $startTime = $process.StartTime
+    } catch {
         if ($process.HasExited) { return }
         throw
     }
-    if ($process.StartTime.ToUniversalTime().Ticks.ToString() -ne $record.StartTicks) { return }
+    if ($null -eq $startTime) {
+        if ($process.HasExited) { return }
+        $expectedName = [IO.Path]::GetFileNameWithoutExtension($record.Executable)
+        if ($process.ProcessName -and $process.ProcessName -ne $expectedName) { return }
+        throw "Cannot verify process start time for $Role (PID $($record.Pid)). No process was adopted or stopped."
+    }
+    if ($startTime.ToUniversalTime().Ticks.ToString() -ne $record.StartTicks) { return }
     if (-not $process.Path -or $process.Path -ne $record.Executable) {
         throw "Cannot verify process identity for $Role."
     }
